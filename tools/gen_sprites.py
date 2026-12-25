@@ -86,13 +86,19 @@ def save(img, name):
 def scamper_monkey():
     img, d = new()
     fur, face = (150, 104, 58, 255), (226, 190, 140, 255)
-    d.ellipse([4, 20, 20, 36], fill=fur, outline=INK)          # ears
-    d.ellipse([44, 20, 60, 36], fill=fur, outline=INK)
-    d.ellipse([14, 14, 50, 52], fill=fur, outline=INK)          # head
-    d.ellipse([20, 24, 44, 48], fill=face)                      # muzzle
-    d.arc([40, 40, 60, 60], 200, 340, fill=fur, width=4)        # tail
-    eyes(d, 32, 30, gap=8)
-    smile(d, 32, 40, 7)
+    d.arc([46, 34, 64, 56], 200, 340, fill=fur, width=4)         # curly tail
+    d.ellipse([8, 34, 18, 50], fill=fur, outline=INK)            # left arm
+    d.ellipse([46, 34, 56, 50], fill=fur, outline=INK)           # right arm
+    d.ellipse([18, 54, 30, 62], fill=fur, outline=INK)           # left foot
+    d.ellipse([34, 54, 46, 62], fill=fur, outline=INK)           # right foot
+    d.ellipse([18, 32, 46, 58], fill=fur, outline=INK)           # torso
+    d.ellipse([24, 38, 40, 56], fill=face)                       # belly
+    d.ellipse([6, 10, 20, 24], fill=fur, outline=INK)            # ears
+    d.ellipse([44, 10, 58, 24], fill=fur, outline=INK)
+    d.ellipse([16, 6, 48, 38], fill=fur, outline=INK)            # head
+    d.ellipse([22, 16, 42, 36], fill=face)                       # muzzle
+    eyes(d, 32, 22, gap=8)
+    smile(d, 32, 30, 7)
     save(img, 'scamper_monkey')
 
 
