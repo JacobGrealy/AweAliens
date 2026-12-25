@@ -107,6 +107,8 @@ def chip_chipmunk():
     fur, belly = (193, 102, 47, 255), (240, 214, 178, 255)
     d.ellipse([16, 8, 26, 20], fill=fur, outline=INK)           # ears
     d.ellipse([38, 8, 48, 20], fill=fur, outline=INK)
+    d.ellipse([20, 50, 30, 58], fill=fur, outline=INK)          # feet
+    d.ellipse([34, 50, 44, 58], fill=fur, outline=INK)
     d.ellipse([12, 12, 52, 54], fill=fur, outline=INK)          # body
     d.ellipse([22, 30, 42, 52], fill=belly)                     # belly
     d.arc([44, 26, 62, 50], 250, 60, fill=fur, width=6)         # big tail
@@ -118,6 +120,9 @@ def chip_chipmunk():
 def reggy_armadillo():
     img, d = new()
     shell, skin = (154, 165, 177, 255), (214, 190, 160, 255)
+    d.ellipse([2, 40, 16, 48], fill=skin, outline=INK)          # tail
+    d.rectangle([16, 50, 26, 58], fill=skin, outline=INK)       # feet
+    d.rectangle([36, 50, 46, 58], fill=skin, outline=INK)
     d.ellipse([8, 22, 56, 56], fill=shell, outline=INK)         # shell dome
     for i, y in enumerate((30, 38, 46)):                        # bands
         d.arc([12, y - 6, 52, y + 6], 200, 340, fill=(120, 130, 142, 255), width=2)
@@ -132,6 +137,8 @@ def henry_groundhog():
     fur, belly = (138, 98, 64, 255), (214, 186, 150, 255)
     d.ellipse([18, 10, 28, 20], fill=fur, outline=INK)          # ears
     d.ellipse([36, 10, 46, 20], fill=fur, outline=INK)
+    d.ellipse([20, 50, 30, 58], fill=fur, outline=INK)          # feet
+    d.ellipse([34, 50, 44, 58], fill=fur, outline=INK)
     d.ellipse([14, 14, 50, 54], fill=fur, outline=INK)          # body
     d.ellipse([24, 32, 40, 52], fill=belly)
     eyes(d, 32, 28, gap=8)
@@ -143,6 +150,9 @@ def rory_rooster():
     img, d = new()
     body, comb = (216, 67, 21, 255), (211, 47, 47, 255)
     d.polygon([(26, 6), (30, 14), (34, 6), (38, 14), (42, 8), (40, 18), (24, 18)], fill=comb)  # comb
+    d.polygon([(14, 40), (2, 34), (10, 44), (2, 46), (14, 48)], fill=(180, 50, 15, 255), outline=INK)  # tail
+    d.rectangle([24, 52, 30, 60], fill=(255, 179, 0, 255), outline=INK)  # feet
+    d.rectangle([36, 52, 42, 60], fill=(255, 179, 0, 255), outline=INK)
     d.ellipse([14, 14, 50, 54], fill=body, outline=INK)         # body
     d.ellipse([22, 34, 42, 52], fill=(240, 150, 90, 255))       # wing/belly
     d.polygon([(48, 26), (60, 30), (48, 34)], fill=(255, 179, 0, 255))  # beak
@@ -169,25 +179,35 @@ def tortuga_tortoise():
 def zookie():
     img, d = new()
     skin = (126, 200, 80, 255)
-    d.line([32, 4, 32, 14], fill=INK, width=2)                  # antenna
+    d.line([32, 4, 32, 12], fill=INK, width=2)                  # antenna
     d.ellipse([28, 0, 36, 8], fill=(255, 235, 59, 255), outline=INK)
-    d.ellipse([14, 12, 50, 52], fill=skin, outline=INK)         # head
-    d.ellipse([20, 22, 30, 36], fill=(20, 20, 30, 255))         # big black eyes
-    d.ellipse([34, 22, 44, 36], fill=(20, 20, 30, 255))
-    d.arc([26, 40, 38, 46], 20, 160, fill=INK, width=2)
+    d.ellipse([16, 48, 26, 60], fill=skin, outline=INK)         # legs
+    d.ellipse([38, 48, 48, 60], fill=skin, outline=INK)
+    d.ellipse([6, 30, 16, 46], fill=skin, outline=INK)          # arms
+    d.ellipse([48, 30, 58, 46], fill=skin, outline=INK)
+    d.ellipse([16, 28, 48, 56], fill=skin, outline=INK)         # body
+    d.ellipse([22, 34, 42, 52], fill=(160, 220, 120, 255))      # belly
+    d.ellipse([14, 6, 50, 40], fill=skin, outline=INK)          # head
+    d.ellipse([20, 16, 30, 30], fill=(20, 20, 30, 255))         # big black eyes
+    d.ellipse([34, 16, 44, 30], fill=(20, 20, 30, 255))
+    d.arc([26, 32, 38, 38], 20, 160, fill=INK, width=2)
     save(img, 'zookie')
 
 
 def tinhead():
     img, d = new()
     metal = (158, 168, 180, 255)
-    d.line([32, 2, 32, 10], fill=INK, width=2)
+    dark = (110, 120, 132, 255)
+    d.line([32, 2, 32, 8], fill=INK, width=2)
     d.ellipse([28, 0, 36, 6], fill=(244, 67, 54, 255), outline=INK)
-    d.rounded_rectangle([14, 10, 50, 50], 8, fill=metal, outline=INK)   # box head
-    d.rectangle([20, 22, 44, 32], fill=(40, 60, 90, 255), outline=INK)  # visor
-    d.ellipse([24, 25, 28, 29], fill=(80, 220, 255, 255))
-    d.ellipse([36, 25, 40, 29], fill=(80, 220, 255, 255))
-    d.rectangle([24, 38, 40, 42], fill=(110, 120, 132, 255), outline=INK)  # mouth grill
+    d.rectangle([24, 50, 30, 60], fill=dark, outline=INK)       # legs
+    d.rectangle([34, 50, 40, 60], fill=dark, outline=INK)
+    d.rounded_rectangle([18, 40, 46, 54], 6, fill=metal, outline=INK)  # torso
+    d.rounded_rectangle([14, 8, 50, 42], 8, fill=metal, outline=INK)   # box head
+    d.rectangle([20, 18, 44, 28], fill=(40, 60, 90, 255), outline=INK)  # visor
+    d.ellipse([24, 21, 28, 25], fill=(80, 220, 255, 255))
+    d.ellipse([36, 21, 40, 25], fill=(80, 220, 255, 255))
+    d.rectangle([24, 32, 40, 36], fill=dark, outline=INK)       # mouth grill
     save(img, 'tinhead')
 
 
@@ -210,6 +230,8 @@ def brute_gleep():
     body = (120, 60, 60, 255)
     d.polygon([(16, 16), (10, 2), (24, 12)], fill=(230, 220, 200, 255), outline=INK)   # horns
     d.polygon([(48, 16), (54, 2), (40, 12)], fill=(230, 220, 200, 255), outline=INK)
+    d.ellipse([16, 50, 28, 60], fill=body, outline=INK)         # feet
+    d.ellipse([36, 50, 48, 60], fill=body, outline=INK)
     d.ellipse([10, 12, 54, 56], fill=body, outline=INK)         # big body
     d.ellipse([20, 34, 44, 52], fill=(160, 90, 90, 255))        # belly
     eyes(d, 32, 26, gap=9, r=4, pupil=2)
