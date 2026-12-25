@@ -127,7 +127,8 @@ def reggy_armadillo():
     for i, y in enumerate((30, 38, 46)):                        # bands
         d.arc([12, y - 6, 52, y + 6], 200, 340, fill=(120, 130, 142, 255), width=2)
     d.ellipse([40, 34, 60, 52], fill=skin, outline=INK)         # head poking out
-    d.ellipse([46, 12, 52, 26], fill=skin, outline=INK)         # ear
+    d.ellipse([42, 22, 48, 36], fill=skin, outline=INK)         # ears
+    d.ellipse([52, 22, 58, 36], fill=skin, outline=INK)
     eyes(d, 48, 40, gap=5, r=3, pupil=1)
     save(img, 'reggy_armadillo')
 
