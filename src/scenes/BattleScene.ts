@@ -463,9 +463,8 @@ export class BattleScene extends Phaser.Scene {
   private float(text: string, x: number, y: number, color = 0xffffff, size = 18, life = 900): void {
     const hex = `#${color.toString(16).padStart(6, '0')}`;
     const t = this.add
-      .text(x, y, text, { ...MONO, fontSize: `${size}px`, color: hex, fontStyle: 'bold' })
+      .text(x, y, text, { ...MONO, fontSize: `${size}px`, color: hex, fontStyle: 'bold', wordWrap: { width: 660 } })
       .setOrigin(0.5)
-      .setWordWrap({ width: 660 })
       .setDepth(150);
     this.tweens.add({
       targets: t,
