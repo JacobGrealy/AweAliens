@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Generate cute procedural pixel-ish sprites (PNG, transparent) into public/sprites/.
+
+Run: python3 tools/gen_sprites.py   (then `npm run build` to bundle).
+Also writes a contact-sheet montage to .verify/sprite-sheet.png for quick review.
+"""
+import os
+from PIL import Image, ImageDraw
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'public', 'sprites')
+SHEET = os.path.join(ROOT, '.verify', 'sprite-sheet.png')
+os.makedirs(OUT, exist_ok=True)
+os.makedirs(os.path.dirname(SHEET), exist_ok=True)
+
+S = 64
+INK = (30, 26, 24, 255)
+
+
+def new():
+    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    return img, ImageDraw.Draw(img)
+
+
+def eyes(d, cx, cy, gap=9, r=5, pupil=2, look=0):
+    for sx in (-1, 1):
+        x = cx + sx * gap
+        d.ellipse([x - r, cy - r, x + r, cy + r], fill=(255, 255, 255, 255), outline=INK, width=1)
+        d.ellipse([x - pupil + look, cy - pupil, x + pupil + look, cy + pupil], fill=(20, 20, 30, 255))
+
+
+def smile(d, cx, cy, w=10):
+    d.arc([cx - w, cy - w // 2, cx + w, cy + w], 20, 160, fill=INK, width=2)
+
+
+def save(img, name):
+    img.save(os.path.join(OUT, name + '.png'))
+
+
+# ---- animals -------------------------------------------------------------
+def scamper_monkey():
+    img, d = new()
+    fur, face = (150, 104, 58, 255), (226, 190, 140, 255)
+    d.ellipse([4, 20, 20, 36], fill=fur, outline=INK)          # ears
+    d.ellipse([44, 20, 60, 36], fill=fur, outline=INK)
+    d.ellipse([14, 14, 50, 52], fill=fur, outline=INK)          # head
+    d.ellipse([20, 24, 44, 48], fill=face)                      # muzzle
+    d.arc([40, 40, 60, 60], 200, 340, fill=fur, width=4)        # tail
+    eyes(d, 32, 30, gap=8)
+    smile(d, 32, 40, 7)
+    save(img, 'scamper_monkey')
+
+
+def chip_chipmunk():
+    img, d = new()
+    fur, belly = (193, 102, 47, 255), (240, 214, 178, 255)
+    d.ellipse([16, 8, 26, 20], fill=fur, outline=INK)           # ears
+    d.ellipse([38, 8, 48, 20], fill=fur, outline=INK)
+    d.ellipse([12, 12, 52, 54], fill=fur, outline=INK)          # body
+    d.ellipse([22, 30, 42, 52], fill=belly)                     # belly
+    d.arc([44, 26, 62, 50], 250, 60, fill=fur, width=6)         # big tail
+    eyes(d, 32, 28, gap=8)
+    d.rectangle([30, 36, 34, 42], fill=(255, 255, 255, 255), outline=INK)  # tooth
+    save(img, 'chip_chipmunk')
+
+
+def reggy_armadillo():
+    img, d = new()
+    shell, skin = (154, 165, 177, 255), (214, 190, 160, 255)
+    d.ellipse([8, 22, 56, 56], fill=shell, outline=INK)         # shell dome
+    for i, y in enumerate((30, 38, 46)):                        # bands
+        d.arc([12, y - 6, 52, y + 6], 200, 340, fill=(120, 130, 142, 255), width=2)
+    d.ellipse([40, 34, 60, 52], fill=skin, outline=INK)         # head poking out
+    d.ellipse([46, 12, 52, 26], fill=skin, outline=INK)         # ear
+    eyes(d, 48, 40, gap=5, r=3, pupil=1)
+    save(img, 'reggy_armadillo')
+
+
+def henry_groundhog():
+    img, d = new()
+    fur, belly = (138, 98, 64, 255), (214, 186, 150, 255)
+    d.ellipse([18, 10, 28, 20], fill=fur, outline=INK)          # ears
+    d.ellipse([36, 10, 46, 20], fill=fur, outline=INK)
+    d.ellipse([14, 14, 50, 54], fill=fur, outline=INK)          # body
+    d.ellipse([24, 32, 40, 52], fill=belly)
+    eyes(d, 32, 28, gap=8)
+    d.rectangle([29, 36, 35, 44], fill=(255, 255, 255, 255), outline=INK)  # buck teeth
+    save(img, 'henry_groundhog')
+
+
+def rory_rooster():
+    img, d = new()
+    body, comb = (216, 67, 21, 255), (211, 47, 47, 255)
+    d.polygon([(26, 6), (30, 14), (34, 6), (38, 14), (42, 8), (40, 18), (24, 18)], fill=comb)  # comb
+    d.ellipse([14, 14, 50, 54], fill=body, outline=INK)         # body
+    d.ellipse([22, 34, 42, 52], fill=(240, 150, 90, 255))       # wing/belly
+    d.polygon([(48, 26), (60, 30), (48, 34)], fill=(255, 179, 0, 255))  # beak
+    d.ellipse([46, 34, 52, 42], fill=comb)                      # wattle
+    eyes(d, 34, 26, gap=7)
+    save(img, 'rory_rooster')
+
+
+def tortuga_tortoise():
+    img, d = new()
+    shell, skin = (107, 142, 35, 255), (190, 200, 140, 255)
+    d.ellipse([6, 20, 52, 56], fill=shell, outline=INK)         # shell
+    for (x0, y0, x1, y1) in [(16, 28, 30, 40), (30, 26, 44, 38), (22, 40, 36, 52)]:
+        d.polygon([(x0, (y0 + y1) // 2), ((x0 + x1) // 2, y0), (x1, (y0 + y1) // 2), ((x0 + x1) // 2, y1)],
+                  outline=(70, 96, 24, 255))
+    d.ellipse([44, 26, 60, 44], fill=skin, outline=INK)         # head
+    eyes(d, 51, 33, gap=4, r=3, pupil=1)
+    d.rectangle([10, 52, 20, 58], fill=skin, outline=INK)       # feet
+    d.rectangle([34, 52, 44, 58], fill=skin, outline=INK)
+    save(img, 'tortuga_tortoise')
+
+
+# ---- aliens --------------------------------------------------------------
+def zookie():
+    img, d = new()
+    skin = (126, 200, 80, 255)
+    d.line([32, 4, 32, 14], fill=INK, width=2)                  # antenna
+    d.ellipse([28, 0, 36, 8], fill=(255, 235, 59, 255), outline=INK)
+    d.ellipse([14, 12, 50, 52], fill=skin, outline=INK)         # head
+    d.ellipse([20, 22, 30, 36], fill=(20, 20, 30, 255))         # big black eyes
+    d.ellipse([34, 22, 44, 36], fill=(20, 20, 30, 255))
+    d.arc([26, 40, 38, 46], 20, 160, fill=INK, width=2)
+    save(img, 'zookie')
+
+
+def tinhead():
+    img, d = new()
+    metal = (158, 168, 180, 255)
+    d.line([32, 2, 32, 10], fill=INK, width=2)
+    d.ellipse([28, 0, 36, 6], fill=(244, 67, 54, 255), outline=INK)
+    d.rounded_rectangle([14, 10, 50, 50], 8, fill=metal, outline=INK)   # box head
+    d.rectangle([20, 22, 44, 32], fill=(40, 60, 90, 255), outline=INK)  # visor
+    d.ellipse([24, 25, 28, 29], fill=(80, 220, 255, 255))
+    d.ellipse([36, 25, 40, 29], fill=(80, 220, 255, 255))
+    d.rectangle([24, 38, 40, 42], fill=(110, 120, 132, 255), outline=INK)  # mouth grill
+    save(img, 'tinhead')
+
+
+def skitter_gleep():
+    img, d = new()
+    body = (150, 90, 200, 255)
+    for i, y in enumerate((26, 34, 42)):                        # legs
+        d.line([10, y, 20, y + 4], fill=INK, width=2)
+        d.line([54, y, 44, y + 4], fill=INK, width=2)
+    d.ellipse([18, 18, 46, 48], fill=body, outline=INK)         # body
+    d.ellipse([24, 8, 40, 24], fill=body, outline=INK)          # head
+    eyes(d, 32, 15, gap=5, r=3, pupil=1)
+    d.line([26, 6, 22, 0], fill=INK, width=2)                   # antennae
+    d.line([38, 6, 42, 0], fill=INK, width=2)
+    save(img, 'skitter_gleep')
+
+
+def brute_gleep():
+    img, d = new()
+    body = (120, 60, 60, 255)
+    d.polygon([(16, 16), (10, 2), (24, 12)], fill=(230, 220, 200, 255), outline=INK)   # horns
+    d.polygon([(48, 16), (54, 2), (40, 12)], fill=(230, 220, 200, 255), outline=INK)
+    d.ellipse([10, 12, 54, 56], fill=body, outline=INK)         # big body
+    d.ellipse([20, 34, 44, 52], fill=(160, 90, 90, 255))        # belly
+    eyes(d, 32, 26, gap=9, r=4, pupil=2)
+    d.rectangle([26, 38, 38, 42], fill=(255, 255, 255, 255), outline=INK)  # tusks
+    save(img, 'brute_gleep')
+
+
+# ---- spells --------------------------------------------------------------
+def skunk_gas():
+    img, d = new()
+    puff = (150, 190, 120, 200)
+    d.ellipse([10, 24, 34, 48], fill=puff)
+    d.ellipse([26, 14, 52, 40], fill=puff)
+    d.ellipse([20, 34, 44, 56], fill=puff)
+    d.ellipse([26, 24, 30, 28], fill=(60, 80, 40, 255))
+    d.ellipse([36, 24, 40, 28], fill=(60, 80, 40, 255))
+    save(img, 'skunk_gas')
+
+
+def rally_call():
+    img, d = new()
+    bird = (66, 165, 245, 255)
+    d.ellipse([16, 20, 44, 46], fill=bird, outline=INK)         # bird body
+    d.polygon([(40, 26), (54, 30), (40, 34)], fill=(255, 179, 0, 255))  # beak
+    d.polygon([(20, 26), (8, 16), (22, 20)], fill=(30, 120, 200, 255))  # wing up
+    eyes(d, 30, 28, gap=5, r=3, pupil=1)
+    d.line([46, 12, 52, 6], fill=INK, width=2)                  # sound lines
+    d.line([50, 18, 58, 14], fill=INK, width=2)
+    save(img, 'rally_call')
+
+
+def wall_patch():
+    img, d = new()
+    brick = (198, 198, 198, 255)
+    d.rectangle([8, 16, 56, 52], fill=brick, outline=INK)       # wall block
+    for y in (28, 40):
+        d.line([8, y, 56, y], fill=INK, width=2)
+    d.line([32, 16, 32, 28], fill=INK, width=2)
+    d.line([20, 28, 20, 40], fill=INK, width=2)
+    d.line([44, 28, 44, 40], fill=INK, width=2)
+    d.line([32, 40, 32, 52], fill=INK, width=2)
+    d.polygon([(40, 4), (52, 4), (46, 14)], fill=(255, 213, 79, 255), outline=INK)  # trowel spark
+    save(img, 'wall_patch')
+
+
+SPRITES = [
+    scamper_monkey, chip_chipmunk, reggy_armadillo, henry_groundhog,
+    rory_rooster, tortuga_tortoise, zookie, tinhead, skitter_gleep,
+    brute_gleep, skunk_gas, rally_call, wall_patch,
+]
+
+if __name__ == '__main__':
+    names = []
+    for fn in SPRITES:
+        fn()
+        names.append(fn.__name__)
+    # contact sheet for review
+    cols = 5
+    rows = (len(names) + cols - 1) // cols
+    sheet = Image.new('RGBA', (cols * 72, rows * 72), (135, 206, 235, 255))
+    for i, n in enumerate(names):
+        im = Image.open(os.path.join(OUT, n + '.png'))
+        sheet.paste(im, ((i % cols) * 72 + 4, (i // cols) * 72 + 4), im)
+    sheet.save(SHEET)
+    print('wrote', len(names), 'sprites to', OUT)
+    print('sheet:', SHEET)

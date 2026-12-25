@@ -10,3 +10,6 @@ export const ZONE1_DRAFT_POOL: string[] = [
   'rally_call',
   'wall_patch',
 ];
+
+/** Zone 2 reuses the full card set for now; split pools per zone later. */
+export const ZONE2_DRAFT_POOL: string[] = [...ZONE1_DRAFT_POOL];

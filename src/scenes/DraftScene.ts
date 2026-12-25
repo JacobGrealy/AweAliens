@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { Run } from '../core/run';
 import { getCardDef } from '../config/registry';
 import { WALL } from '../config/constants';
-import { cardGlyph } from '../ui/icons';
+import { SPRITE_IDS, spriteKey } from '../ui/icons';
+import { zoneName } from '../config/zones';
 
 const MONO = { fontFamily: 'monospace' } as const;
 
@@ -20,6 +21,12 @@ export class DraftScene extends Phaser.Scene {
     super('Draft');
   }
 
+  preload(): void {
+    for (const id of SPRITE_IDS) {
+      if (!this.textures.exists(spriteKey(id))) this.load.image(spriteKey(id), `sprites/${id}.png`);
+    }
+  }
+
   create(): void {
     this.thinMode = false;
     this.run = this.game.registry.get('run') as Run;
@@ -35,7 +42,7 @@ export class DraftScene extends Phaser.Scene {
       .text(
         width / 2,
         112,
-        `Pick a card to add — or thin your deck.  Encounter ${this.run.encounterIndex + 1}/${this.run.encounters.length} done.`,
+        `Pick a card to add — or thin your deck.  ${zoneName(this.run.currentEncounter.zone)} · Encounter ${this.run.encounterIndex + 1}/${this.run.encounters.length} done.`,
         { ...MONO, fontSize: '18px', color: '#eceff1' },
       )
       .setOrigin(0.5)
@@ -78,9 +85,7 @@ export class DraftScene extends Phaser.Scene {
     const costT = this.add
       .text(-w / 2 + 24, -h / 2 + 24, String(def.cost), { ...MONO, fontSize: '19px', color: '#3e2723', fontStyle: 'bold' })
       .setOrigin(0.5);
-    const icon = this.add
-      .text(0, -26, cardGlyph(cardId), { ...MONO, fontSize: '46px', color: isSpell ? '#ffffff' : '#3e2723' })
-      .setOrigin(0.5);
+    const icon = this.add.image(0, -26, spriteKey(cardId)).setScale(1.1);
     const name = this.add
       .text(0, 34, def.name, { ...MONO, fontSize: '16px', color: isSpell ? '#ffffff' : '#3e2723', fontStyle: 'bold' })
       .setOrigin(0.5);
@@ -131,9 +136,7 @@ export class DraftScene extends Phaser.Scene {
     const c = this.add.container(x, y);
     const frame = this.add.rectangle(0, 0, 84, 104, 0x5d4037);
     const bg = this.add.rectangle(0, 0, 78, 98, isSpell ? 0x7e57c2 : 0xf5f0e1);
-    const icon = this.add
-      .text(0, -14, cardGlyph(cardId), { ...MONO, fontSize: '30px', color: isSpell ? '#ffffff' : '#3e2723' })
-      .setOrigin(0.5);
+    const icon = this.add.image(0, -14, spriteKey(cardId)).setScale(0.6);
     const name = this.add
       .text(0, 32, def.name.split(' ')[0], { ...MONO, fontSize: '11px', color: isSpell ? '#ffffff' : '#3e2723' })
       .setOrigin(0.5);

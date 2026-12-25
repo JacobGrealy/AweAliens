@@ -111,8 +111,111 @@ export const ENCOUNTER_Z1E3: EncounterDef = {
   intro: 'Final push — the whole Gleep column is here.',
 };
 
+/** Zone 2 — the city park: tougher mixes, Brutes and Skitters lead the push. */
+export const ENCOUNTER_Z2E1: EncounterDef = {
+  id: 'z2e1',
+  zone: 2,
+  startingKeys: 100,
+  dropInterval: [7, 9],
+  waves: [
+    { at: 10, spawns: [{ alien: 'skitter_gleep', count: 3, lanes: [0, 2, 4] }] },
+    { at: 26, spawns: [{ alien: 'zookie', count: 3, lanes: [1, 2, 3] }] },
+    {
+      at: 44,
+      spawns: [
+        { alien: 'tinhead', count: 2, lanes: [0, 4] },
+        { alien: 'skitter_gleep', count: 2, lanes: [1, 3] },
+      ],
+    },
+    { at: 62, spawns: [{ alien: 'brute_gleep', count: 1, lanes: [2] }] },
+    {
+      at: 80,
+      big: true,
+      spawns: [
+        { alien: 'zookie', count: 3, lanes: [0, 2, 4] },
+        { alien: 'tinhead', count: 2, lanes: [1, 3] },
+      ],
+    },
+  ],
+  intro: 'The Gleep found the city park. Faster legs this time.',
+};
+
+export const ENCOUNTER_Z2E2: EncounterDef = {
+  id: 'z2e2',
+  zone: 2,
+  startingKeys: 110,
+  dropInterval: [6, 9],
+  waves: [
+    { at: 10, spawns: [{ alien: 'skitter_gleep', count: 4, lanes: [0, 1, 3, 4] }] },
+    { at: 26, spawns: [{ alien: 'tinhead', count: 3, lanes: [0, 2, 4] }] },
+    {
+      at: 44,
+      spawns: [
+        { alien: 'brute_gleep', count: 1, lanes: [1] },
+        { alien: 'skitter_gleep', count: 3, lanes: [2, 3, 4] },
+      ],
+    },
+    {
+      at: 62,
+      spawns: [
+        { alien: 'zookie', count: 4, lanes: [0, 1, 2, 4] },
+        { alien: 'tinhead', count: 2, lanes: [2, 3] },
+      ],
+    },
+    {
+      at: 82,
+      big: true,
+      spawns: [
+        { alien: 'brute_gleep', count: 2, lanes: [1, 3] },
+        { alien: 'skitter_gleep', count: 3, lanes: [0, 2, 4] },
+      ],
+    },
+  ],
+  intro: 'Brutes on the lawn. Hold every lane.',
+};
+
+export const ENCOUNTER_Z2E3: EncounterDef = {
+  id: 'z2e3',
+  zone: 2,
+  startingKeys: 125,
+  dropInterval: [6, 8],
+  waves: [
+    { at: 8, spawns: [{ alien: 'skitter_gleep', count: 4, lanes: [0, 1, 3, 4] }] },
+    { at: 22, spawns: [{ alien: 'tinhead', count: 3, lanes: [1, 2, 3] }] },
+    {
+      at: 38,
+      spawns: [
+        { alien: 'brute_gleep', count: 1, lanes: [2] },
+        { alien: 'zookie', count: 3, lanes: [0, 1, 4] },
+      ],
+    },
+    {
+      at: 54,
+      spawns: [
+        { alien: 'skitter_gleep', count: 4, lanes: [0, 2, 3, 4] },
+        { alien: 'tinhead', count: 2, lanes: [1, 3] },
+      ],
+    },
+    { at: 70, spawns: [{ alien: 'brute_gleep', count: 2, lanes: [0, 4] }] },
+    {
+      at: 86,
+      big: true,
+      spawns: [
+        { alien: 'zookie', count: 4, lanes: [0, 1, 3, 4] },
+        { alien: 'tinhead', count: 3, lanes: [1, 2, 3] },
+        { alien: 'brute_gleep', count: 2, lanes: [1, 3] },
+        { alien: 'skitter_gleep', count: 3, lanes: [0, 2, 4] },
+      ],
+    },
+  ],
+  intro: 'Final stand at the park — everything they have.',
+};
+
 export const ENCOUNTERS: Record<string, EncounterDef> = {
   z1e1: TUTORIAL_ENCOUNTER,
   z1e2: ENCOUNTER_Z1E2,
   z1e3: ENCOUNTER_Z1E3,
+  z2e1: ENCOUNTER_Z2E1,
+  z2e2: ENCOUNTER_Z2E2,
+  z2e3: ENCOUNTER_Z2E3,
 };

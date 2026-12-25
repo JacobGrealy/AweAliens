@@ -2,25 +2,16 @@ import Phaser from 'phaser';
 import { Battle } from '../core/battle';
 import { Run } from '../core/run';
 import { GRID, HAND, WALL, LAYOUT } from '../config/constants';
-import { ZONE_1 } from '../config/zones';
+import { runEncounters, runDraftPool, zoneName } from '../config/zones';
 import { STARTER_DECK, deckToList } from '../config/deck';
 import { getCardDef } from '../config/registry';
 import { ANIMALS } from '../config/animals';
-import { cardGlyph, alienGlyph } from '../ui/icons';
+import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import type { AnimalEntity, AlienEntity } from '../core/types';
 
 const CARD_W = 96;
 const CARD_H = 112;
 const CARD_GAP = 8;
-
-const ANIMAL_COLOR: Record<string, number> = {
-  scamper_monkey: 0xd9a441,
-  chip_chipmunk: 0xc1662f,
-  reggy_armadillo: 0x9aa5b1,
-  henry_groundhog: 0x8a6240,
-  rory_rooster: 0xd84315,
-  tortuga_tortoise: 0x6b8e23,
-};
 
 const MONO = { fontFamily: 'monospace' } as const;
 
@@ -61,6 +52,10 @@ export class BattleScene extends Phaser.Scene {
     super('Battle');
   }
 
+  preload(): void {
+    for (const id of SPRITE_IDS) this.load.image(spriteKey(id), `sprites/${id}.png`);
+  }
+
   create(): void {
     this.acc = 0;
     this.selectedCardUid = null;
@@ -75,10 +70,10 @@ export class BattleScene extends Phaser.Scene {
     let run = this.game.registry.get('run') as Run | undefined;
     if (!run || run.status !== 'playing') {
       run = new Run(
-        ZONE_1.encounters,
+        runEncounters(),
         deckToList(STARTER_DECK),
         Math.floor(Math.random() * 0xffffffff),
-        ZONE_1.draftPool,
+        runDraftPool(),
       );
       this.game.registry.set('run', run);
     }
@@ -474,12 +469,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private makeAnimalView(a: AnimalEntity): Phaser.GameObjects.Container {
-    const color = ANIMAL_COLOR[a.cardId] ?? 0xcccccc;
     const c = this.add.container(0, 0).setDepth(20);
-    const body = this.add.rectangle(0, 0, 74, 74, color);
-    const letter = this.add
-      .text(0, -2, cardGlyph(a.cardId), { ...MONO, fontSize: '34px', color: '#ffffff' })
-      .setOrigin(0.5);
+    const spr = this.add.image(0, -4, spriteKey(a.cardId)).setScale(74 / 64);
     const tierLabel = this.add
       .text(26, -30, '', { ...MONO, fontSize: '15px', color: '#ffff00', fontStyle: 'bold' })
       .setOrigin(0.5);
@@ -489,7 +480,7 @@ export class BattleScene extends Phaser.Scene {
       .text(0, 14, '', { ...MONO, fontSize: '18px', color: '#ff1744', fontStyle: 'bold' })
       .setOrigin(0.5)
       .setVisible(false);
-    c.add([body, letter, tierLabel, hpBg, hpFill, warn]);
+    c.add([spr, tierLabel, hpBg, hpFill, warn]);
     c.setData('hpFill', hpFill);
     c.setData('tierLabel', tierLabel);
     c.setData('warn', warn);
@@ -537,16 +528,13 @@ export class BattleScene extends Phaser.Scene {
 
   private makeAlienView(al: AlienEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const body = this.add.circle(0, 0, 34, 0x7cb342);
-    const letter = this.add
-      .text(0, -2, alienGlyph(al.alienId), { ...MONO, fontSize: '30px', color: '#ffffff' })
-      .setOrigin(0.5);
+    const body = this.add.image(0, -2, spriteKey(al.alienId)).setScale(68 / 64);
     const shieldBg = this.add.rectangle(0, 40, 64, 5, 0x212121);
     const shieldFill = this.add.rectangle(-32, 40, 64, 5, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
     const hpBg = this.add.rectangle(0, 47, 64, 6, 0x212121);
     const hpFill = this.add.rectangle(-32, 47, 64, 6, 0xef5350).setOrigin(0, 0.5);
     const stun = this.add.text(0, -42, '💫', { fontSize: '18px' }).setOrigin(0.5).setVisible(false);
-    c.add([body, letter, shieldBg, shieldFill, hpBg, hpFill, stun]);
+    c.add([body, shieldBg, shieldFill, hpBg, hpFill, stun]);
     c.setData('body', body);
     c.setData('hpFill', hpFill);
     c.setData('shieldFill', shieldFill);
@@ -566,8 +554,9 @@ export class BattleScene extends Phaser.Scene {
     }
     const stun = view.getData('stun') as Phaser.GameObjects.Text;
     stun.setVisible(al.stunned > 0);
-    const body = view.getData('body') as Phaser.GameObjects.Arc;
-    body.fillColor = al.stunned > 0 ? 0x9e9e9e : 0x7cb342;
+    const body = view.getData('body') as Phaser.GameObjects.Image;
+    if (al.stunned > 0) body.setTint(0x9e9e9e);
+    else body.clearTint();
   }
 
   private syncProjectiles(): void {
@@ -656,9 +645,7 @@ export class BattleScene extends Phaser.Scene {
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    const icon = this.add
-      .text(0, -12, cardGlyph(cardId), { ...MONO, fontSize: '36px', color: isSpell ? '#ffffff' : '#3e2723' })
-      .setOrigin(0.5);
+    const icon = this.add.image(0, -14, spriteKey(cardId)).setScale(48 / 64);
     const name = this.add
       .text(0, CARD_H / 2 - 18, def.name, {
         ...MONO,
@@ -683,7 +670,8 @@ export class BattleScene extends Phaser.Scene {
     this.keysText.setText(`🔑 ${this.battle.keys}`);
     const ws = this.battle.wavesSpawned;
     const tw = this.battle.totalWaves;
-    this.waveText.setText(ws === 0 ? 'Get ready…' : `Wave ${ws}/${tw}`);
+    const zone = zoneName(this.run.currentEncounter.zone);
+    this.waveText.setText(ws === 0 ? `${zone} — get ready…` : `Wave ${ws}/${tw} · ${zone}`);
 
     const frac = Math.max(0, this.battle.wallHp / WALL.maxHp);
     this.wallHpFill.scaleY = frac;
