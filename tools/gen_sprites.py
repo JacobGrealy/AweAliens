@@ -14,12 +14,42 @@ os.makedirs(OUT, exist_ok=True)
 os.makedirs(os.path.dirname(SHEET), exist_ok=True)
 
 S = 64
+SS = 4  # supersample factor for antialiased edges
 INK = (30, 26, 24, 255)
 
 
+class _Zoom:
+    """ImageDraw proxy that scales coordinate boxes + stroke widths by SS."""
+
+    def __init__(self, im):
+        self._d = ImageDraw.Draw(im)
+
+    def _attrs(self, kw):
+        return {k: (v * SS if k == 'width' else v) for k, v in kw.items()}
+
+    def _scale(self, v):
+        if isinstance(v, (int, float)):
+            return v * SS
+        if isinstance(v, (list, tuple)):
+            if all(isinstance(c, (int, float)) for c in v):
+                return [c * SS for c in v]
+            return [self._scale(p) for p in v]
+        return v
+
+    def __getattr__(self, name):
+        fn = getattr(self._d, name)
+
+        def call(box=None, *a, **kw):
+            if box is not None:
+                box = self._scale(box)
+            return fn(*((box, *a) if box is not None else a), **self._attrs(kw))
+
+        return call
+
+
 def new():
-    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    return img, ImageDraw.Draw(img)
+    img = Image.new('RGBA', (S * SS, S * SS), (0, 0, 0, 0))
+    return img, _Zoom(img)
 
 
 def eyes(d, cx, cy, gap=9, r=5, pupil=2, look=0):
@@ -33,8 +63,23 @@ def smile(d, cx, cy, w=10):
     d.arc([cx - w, cy - w // 2, cx + w, cy + w], 20, 160, fill=INK, width=2)
 
 
+def _shade(im):
+    px = im.load()
+    for y in range(S):
+        vf = 1.06 - 0.22 * (y / (S - 1))  # rounded: top lit, bottom shaded
+        for x in range(S):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            dx = (x - S * 0.32) / (S * 0.55)
+            dy = (y - S * 0.26) / (S * 0.55)
+            hl = max(0.0, 1.0 - (dx * dx + dy * dy)) * 34
+            px[x, y] = (min(255, int(r * vf + hl)), min(255, int(g * vf + hl)), min(255, int(b * vf + hl)), a)
+    return im
+
+
 def save(img, name):
-    img.save(os.path.join(OUT, name + '.png'))
+    _shade(img.resize((S, S), Image.LANCZOS)).save(os.path.join(OUT, name + '.png'))
 
 
 # ---- animals -------------------------------------------------------------
