@@ -30,10 +30,11 @@ export const LAYOUT = {
   lawnX: 10, // left edge of the lawn
   lawnY: 96, // top edge of the lawn (aliens spawn up here, march down)
   cellW: 140, // width per lane (grid rows map across x)
-  cellH: 98, // height per depth step (grid cols map down y)
-  handY: 1046, // top of the single-row swipe carousel
+  cellH: 128, // height per depth step (grid cols map down y)
+  handY: 1320, // top of the hand fan
   cardW: 196,
   cardH: 200,
+  handStep: 140, // horizontal overlap step for the hand fan
   hudX: 16,
 } as const;
 

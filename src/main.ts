@@ -6,7 +6,7 @@ const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game',
   width: 720,
-  height: 1280,
+  height: 1560,
   backgroundColor: '#87ceeb',
   scene: [BattleScene, DraftScene],
   scale: {

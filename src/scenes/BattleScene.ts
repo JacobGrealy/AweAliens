@@ -227,7 +227,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handStep(): number {
-    return CARD_W + CARD_GAP;
+    return LAYOUT.handStep;
   }
 
   private handMaxScroll(): number {
@@ -465,6 +465,7 @@ export class BattleScene extends Phaser.Scene {
     const t = this.add
       .text(x, y, text, { ...MONO, fontSize: `${size}px`, color: hex, fontStyle: 'bold' })
       .setOrigin(0.5)
+      .setWordWrap({ width: 660 })
       .setDepth(150);
     this.tweens.add({
       targets: t,
@@ -700,6 +701,7 @@ export class BattleScene extends Phaser.Scene {
     this.handScroll = Phaser.Math.Clamp(this.handScroll, 0, this.handMaxScroll());
     const step = this.handStep();
     const baseX = this.handBaseX() + CARD_W / 2;
+    const n = hand.length;
     hand.forEach((card, i) => {
       seen.add(card.uid);
       let view = this.handViews.get(card.uid);
@@ -708,7 +710,10 @@ export class BattleScene extends Phaser.Scene {
         this.handViews.set(card.uid, view);
         this.handContainer.add(view);
       }
+      // Overlapping hand-fan: slight rotation, later cards on top, selected pops.
       view.setPosition(baseX + i * step - this.handScroll, LAYOUT.handY + CARD_H / 2);
+      view.setRotation((i - (n - 1) / 2) * 0.035);
+      view.setDepth(card.uid === this.selectedCardUid ? 500 : i);
       this.updateCardView(view, card.cardId);
     });
     const max = this.handMaxScroll();
@@ -724,29 +729,50 @@ export class BattleScene extends Phaser.Scene {
   private makeCardView(cardId: string): Phaser.GameObjects.Container {
     const def = getCardDef(cardId)!;
     const isSpell = def.type === 'spell';
+    const w = CARD_W;
+    const h = CARD_H;
     const c = this.add.container(0, 0);
-    const border = this.add.rectangle(0, 0, CARD_W + 10, CARD_H + 10, 0xffff00).setVisible(false);
-    const frame = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x5d4037);
-    const bg = this.add.rectangle(0, 0, CARD_W - 6, CARD_H - 6, isSpell ? 0x7e57c2 : 0xf5f0e1);
-    const costBg = this.add.circle(-CARD_W / 2 + 24, -CARD_H / 2 + 24, 20, 0xffd700);
+
+    // Card body: shadow + rounded frame + face + inner border + name plate.
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.3);
+    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 6, w, h, 16);
+    g.fillStyle(0x4e342e, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 16);
+    g.fillStyle(isSpell ? 0x7e57c2 : 0xf5f0e1, 1);
+    g.fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 12);
+    g.lineStyle(2, isSpell ? 0xb39ddb : 0xd7ccc8, 1);
+    g.strokeRoundedRect(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 9);
+    g.fillStyle(isSpell ? 0x5e35b1 : 0xe6ddc9, 1);
+    g.fillRect(-w / 2 + 6, h / 2 - 42, w - 12, 36);
+    c.add(g);
+
+    const border = this.add.graphics();
+    border.lineStyle(4, 0xffff00, 1);
+    border.strokeRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 18);
+    border.setVisible(false);
+    c.add(border);
+
+    const costRing = this.add.circle(-w / 2 + 26, -h / 2 + 26, 23, 0, 0).setStrokeStyle(3, 0xffb300, 1);
+    const costBg = this.add.circle(-w / 2 + 26, -h / 2 + 26, 20, 0xffd700);
     const costText = this.add
-      .text(-CARD_W / 2 + 24, -CARD_H / 2 + 24, String(def.cost), {
+      .text(-w / 2 + 26, -h / 2 + 26, String(def.cost), {
         ...MONO,
         fontSize: '20px',
         color: '#3e2723',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    const icon = this.add.image(0, -34, spriteKey(cardId)).setScale(1.4);
+    const icon = this.add.image(0, -28, spriteKey(cardId)).setScale(1.3);
     const name = this.add
-      .text(0, CARD_H / 2 - 26, def.name, {
+      .text(0, h / 2 - 24, def.name, {
         ...MONO,
         fontSize: '16px',
         color: isSpell ? '#ffffff' : '#3e2723',
+        fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    c.add([border, frame, bg, costBg, costText, icon, name]);
-    c.setData('bg', bg);
+    c.add([costRing, costBg, costText, icon, name]);
     c.setData('border', border);
     return c;
   }
@@ -754,8 +780,7 @@ export class BattleScene extends Phaser.Scene {
   private updateCardView(view: Phaser.GameObjects.Container, cardId: string): void {
     const def = getCardDef(cardId)!;
     const affordable = this.battle.keys >= def.cost;
-    const bg = view.getData('bg') as Phaser.GameObjects.Rectangle;
-    bg.setAlpha(affordable ? 1 : 0.5);
+    view.setAlpha(affordable ? 1 : 0.55);
   }
 
   private updateHUD(): void {

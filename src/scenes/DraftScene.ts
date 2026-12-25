@@ -35,20 +35,20 @@ export class DraftScene extends Phaser.Scene {
 
     this.add.rectangle(width / 2, height / 2, width, height, 0x16162a).setDepth(0);
     this.add
-      .text(width / 2, 64, 'ENCOUNTER CLEARED', { ...MONO, fontSize: '44px', color: '#9ccc65', fontStyle: 'bold' })
+      .text(width / 2, 120, 'ENCOUNTER CLEARED', { ...MONO, fontSize: '44px', color: '#9ccc65', fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(1);
     this.add
       .text(
         width / 2,
-        112,
+        200,
         `Pick a card to add — or thin your deck.  ${zoneName(this.run.currentEncounter.zone)} · Encounter ${this.run.encounterIndex + 1}/${this.run.encounters.length} done.`,
         { ...MONO, fontSize: '18px', color: '#eceff1', wordWrap: { width: width - 40 } },
       )
       .setOrigin(0.5)
       .setDepth(1);
     this.add
-      .text(width / 2, 140, `Wall ${this.run.wallHp}/${WALL.maxHp} · Deck ${this.run.deck.length} · Seed ${this.run.seed}`, {
+      .text(width / 2, 260, `Wall ${this.run.wallHp}/${WALL.maxHp} · Deck ${this.run.deck.length} · Seed ${this.run.seed}`, {
         ...MONO,
         fontSize: '15px',
         color: '#b0bec5',
@@ -63,12 +63,12 @@ export class DraftScene extends Phaser.Scene {
     let x = width / 2 - total / 2 + cw / 2;
     for (const cardId of choices) {
       const card = this.makeChoiceCard(cardId, cw, ch);
-      card.setPosition(x, 430);
+      card.setPosition(x, 620);
       this.add.existing(card);
       x += cw + gap;
     }
 
-    const btn = this.makeButton(width / 2, 700, 340, 48, 'THIN YOUR DECK (remove 1)', () => this.toggleThin());
+    const btn = this.makeButton(width / 2, 950, 340, 48, 'THIN YOUR DECK (remove 1)', () => this.toggleThin());
     this.thinBtnLabel = btn.list[1] as Phaser.GameObjects.Text;
     this.add.existing(btn);
 
@@ -125,7 +125,7 @@ export class DraftScene extends Phaser.Scene {
       const rowCount = Math.min(perRow, this.run.deck.length - row * perRow);
       const total = rowCount * cw + (rowCount - 1) * gap;
       const x = width / 2 - total / 2 + cw / 2 + col * (cw + gap);
-      const y = 820 + row * (ch + 12);
+      const y = 1120 + row * (ch + 12);
       this.thinContainer.add(this.makeThinCard(cardId, x, y));
     });
   }
