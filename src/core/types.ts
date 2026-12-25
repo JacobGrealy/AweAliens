@@ -145,6 +145,8 @@ export interface ProjectileEntity {
   id: number;
   x: number;
   row: number;
+  fromCol: number;
+  fromRow: number;
   damage: number;
   speed: number; // cells/sec, moving right
   piercing: boolean;
@@ -165,7 +167,7 @@ export type GameEvent =
   | { type: 'cardPlayed'; cardId: string }
   | { type: 'animalPlaced'; col: number; row: number; cardId: string }
   | { type: 'merged'; col: number; row: number; tier: number; cardId: string }
-  | { type: 'keyCollected'; amount: number }
+  | { type: 'keyCollected'; amount: number; col: number; row: number }
   | { type: 'keyProduced'; amount: number; col: number; row: number }
   | { type: 'explosion'; col: number; row: number }
   | { type: 'gas'; col: number; row: number; radius: number }

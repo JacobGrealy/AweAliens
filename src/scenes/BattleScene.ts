@@ -25,7 +25,7 @@ export class BattleScene extends Phaser.Scene {
 
   private animalViews = new Map<number, Phaser.GameObjects.Container>();
   private alienViews = new Map<number, Phaser.GameObjects.Container>();
-  private projViews = new Map<number, Phaser.GameObjects.Arc>();
+  private projViews = new Map<number, Phaser.GameObjects.Container>();
   private keyViews = new Map<number, Phaser.GameObjects.Container>();
   private handViews = new Map<number, Phaser.GameObjects.Container>();
 
@@ -136,39 +136,131 @@ export class BattleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------- build UI
   private buildBackground(): void {
-    // Sky gradient + sun + hills + drifting clouds for depth behind the lawn.
-    const bg = this.add.graphics().setDepth(-2);
-    bg.fillGradientStyle(0x7ec8f0, 0x7ec8f0, 0xc9e8f8, 0xc9e8f8, 1);
-    bg.fillRect(0, 0, this.scale.width, this.lawnBottom() + 80);
-    bg.fillStyle(0xfff59d, 1);
-    bg.fillCircle(this.scale.width - 92, 58, 32);
-    bg.fillStyle(0x7cb342, 1);
-    bg.fillEllipse(150, LAYOUT.lawnY + 8, 340, 96);
-    bg.fillEllipse(540, LAYOUT.lawnY + 12, 400, 116);
-    const cloud = (x: number, y: number, s: number): void => {
-      const cc = this.add.container(x, y).setDepth(-1);
-      const cg = this.add.graphics();
-      cg.fillStyle(0xffffff, 0.85);
-      cg.fillEllipse(0, 0, 92 * s, 34 * s);
-      cg.fillEllipse(-30 * s, 6 * s, 60 * s, 26 * s);
-      cg.fillEllipse(30 * s, 8 * s, 64 * s, 26 * s);
-      cc.add(cg);
-      this.tweens.add({ targets: cc, x: x + 150, duration: 26000, repeat: -1, yoyo: true, ease: 'Sine.inOut' });
-    };
-    cloud(120, 46, 1);
-    cloud(430, 66, 0.8);
-
-    const g = this.add.graphics().setDepth(0);
+    const W = this.scale.width;
     const { lawnX, lawnY, cellW, cellH } = LAYOUT;
     const bottom = this.lawnBottom();
-    for (let col = 0; col < GRID.cols; col++) {
-      for (let row = 0; row < GRID.rows; row++) {
-        g.fillStyle((col + row) % 2 === 0 ? 0x9ccc65 : 0x8bc34a, 1);
-        g.fillRect(lawnX + row * cellW, bottom - (col + 1) * cellH, cellW, cellH);
+    let seed = 1337;
+    const rnd = (): number => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    // ---- sky + sun ----
+    const sky = this.add.graphics().setDepth(-3);
+    sky.fillGradientStyle(0x6fc3ef, 0x6fc3ef, 0xd9f1fc, 0xd9f1fc, 1);
+    sky.fillRect(0, 0, W, bottom + 90);
+    sky.fillStyle(0xfff9c4, 0.3);
+    sky.fillCircle(W - 96, 62, 60);
+    sky.fillStyle(0xfff59d, 0.5);
+    sky.fillCircle(W - 96, 62, 44);
+    sky.fillStyle(0xfffde7, 1);
+    sky.fillCircle(W - 96, 62, 30);
+
+    // ---- distant hills ----
+    const hills = this.add.graphics().setDepth(-2);
+    hills.fillStyle(0xaed581, 1);
+    hills.fillEllipse(110, lawnY + 6, 430, 96);
+    hills.fillEllipse(580, lawnY + 8, 500, 104);
+    hills.fillStyle(0x9ccc65, 1);
+    hills.fillEllipse(350, lawnY + 12, 560, 92);
+
+    // ---- zoo tree line (stands on the horizon behind the hedge) ----
+    const trees = this.add.graphics().setDepth(-2);
+    const tree = (x: number, s: number, tone: number): void => {
+      const y = lawnY;
+      trees.fillStyle(0x6d4c41, 1);
+      trees.fillRect(x - 3 * s, y - 16 * s, 6 * s, 18 * s);
+      trees.fillStyle(tone, 1);
+      trees.fillCircle(x, y - 26 * s, 15 * s);
+      trees.fillCircle(x - 10 * s, y - 18 * s, 11 * s);
+      trees.fillCircle(x + 10 * s, y - 18 * s, 11 * s);
+      trees.fillStyle(0xffffff, 0.15);
+      trees.fillCircle(x - 5 * s, y - 30 * s, 7 * s);
+    };
+    tree(60, 1.1, 0x66bb6a);
+    tree(200, 0.85, 0x4caf50);
+    tree(410, 1.2, 0x66bb6a);
+    tree(600, 0.9, 0x43a047);
+    tree(695, 0.7, 0x66bb6a);
+
+    // ---- enclosure hedge along the top edge ----
+    const hedge = this.add.graphics().setDepth(-1);
+    hedge.fillStyle(0x33691e, 1);
+    hedge.fillRect(0, lawnY - 6, W, 10);
+    for (let hx = 8; hx < W; hx += 26) {
+      const r = 12 + ((hx * 7919) % 7);
+      hedge.fillStyle(hx % 52 === 8 ? 0x558b2f : 0x497f28, 1);
+      hedge.fillCircle(hx, lawnY - 8, r);
+      hedge.fillStyle(0xffffff, 0.1);
+      hedge.fillCircle(hx - 4, lawnY - 12, r * 0.4);
+    }
+
+    // ---- drifting clouds ----
+    const cloud = (x: number, y: number, s: number, a: number, dur: number): void => {
+      const cc = this.add.container(x, y).setDepth(-1);
+      const cg = this.add.graphics();
+      cg.fillStyle(0xffffff, a);
+      cg.fillEllipse(0, 0, 96 * s, 34 * s);
+      cg.fillEllipse(-32 * s, 6 * s, 62 * s, 26 * s);
+      cg.fillEllipse(32 * s, 8 * s, 66 * s, 26 * s);
+      cc.add(cg);
+      this.tweens.add({ targets: cc, x: x + 160, duration: dur, repeat: -1, yoyo: true, ease: 'Sine.inOut' });
+    };
+    cloud(110, 44, 1, 0.9, 26000);
+    cloud(420, 66, 0.8, 0.75, 34000);
+    cloud(260, 30, 0.6, 0.6, 42000);
+
+    // ---- lawn: mowed lane stripes + per-cell jitter + scatter ----
+    const g = this.add.graphics().setDepth(0);
+    const laneW = cellW;
+    const lawnW = GRID.rows * laneW;
+    const lawnH = GRID.cols * cellH;
+    for (let row = 0; row < GRID.rows; row++) {
+      const x0 = lawnX + row * laneW;
+      g.fillStyle(row % 2 === 0 ? 0x8bc34a : 0x7cb342, 1);
+      g.fillRect(x0, lawnY, laneW, lawnH);
+      // soft light-to-dark ramp per lane for depth
+      g.fillGradientStyle(0xffffff, 0xffffff, 0x1b5e20, 0x1b5e20, 0.06, 0.06, 0.05, 0.05);
+      g.fillRect(x0, lawnY, laneW, lawnH);
+      // mow streaks along the lane
+      g.fillStyle(0xffffff, 0.05);
+      for (let my = lawnY + 10; my < bottom; my += 24) g.fillRect(x0 + 4, my, laneW - 8, 2);
+      g.fillStyle(0xffffff, 0.07);
+      g.fillRect(x0, lawnY, 3, lawnH);
+    }
+    // organic sun/moisture patches (ellipses, not rectangles)
+    for (let i = 0; i < 26; i++) {
+      const px = lawnX + rnd() * lawnW;
+      const py = lawnY + rnd() * lawnH;
+      g.fillStyle(rnd() > 0.5 ? 0xffffff : 0x1b5e20, 0.03);
+      g.fillEllipse(px, py, 60 + rnd() * 80, 30 + rnd() * 40);
+    }
+    for (let i = 0; i < 300; i++) {
+      const x = lawnX + rnd() * lawnW;
+      const y = lawnY + rnd() * lawnH;
+      const t = rnd();
+      if (t < 0.55) {
+        g.fillStyle(0x33691e, 0.12);
+        g.fillRect(x, y, 2, 4);
+      } else if (t < 0.78) {
+        g.fillStyle(0xdcedc8, 0.5);
+        g.fillCircle(x, y, 1.5);
+      } else if (0.92 > t) {
+        g.lineStyle(2, 0x558b2f, 0.75);
+        g.lineBetween(x, y, x - 3, y - 6);
+        g.lineBetween(x, y, x, y - 8);
+        g.lineBetween(x, y, x + 3, y - 6);
+      } else {
+        g.fillStyle(rnd() > 0.5 ? 0xfff176 : 0xf48fb1, 0.9);
+        g.fillCircle(x, y, 3);
+        g.fillStyle(0xffffff, 0.85);
+        g.fillCircle(x, y, 1.2);
       }
     }
-    g.lineStyle(3, 0x558b2f, 1);
-    g.strokeRect(lawnX, lawnY, GRID.rows * cellW, GRID.cols * cellH);
+    g.lineStyle(4, 0x33691e, 0.45);
+    g.strokeRect(lawnX, lawnY, lawnW, lawnH);
+    g.fillStyle(0x1b5e20, 0.12);
+    g.fillRect(lawnX, lawnY, lawnW, 24);
 
     // Back Wall — a rickety zoo fence across the bottom edge.
     const wallH = 36;
@@ -365,9 +457,15 @@ export class BattleScene extends Phaser.Scene {
           this.float(`+${ev.amount}`, p.x, p.y - 44, 0xffd700, 18);
           break;
         }
-        case 'keyCollected':
+        case 'keyCollected': {
+          const from = this.cellToXY(ev.col, ev.row);
+          this.flyKey(from.x, from.y, 60, 30, () => {
+            this.keysText.setScale(1.25);
+            this.tweens.add({ targets: this.keysText, scale: 1, duration: 160, ease: 'Back.easeOut' });
+          });
           this.float(`+${ev.amount}`, 96, 44, 0xffd700, 18);
           break;
+        }
         case 'leak': {
           this.cameras.main.shake(160, 0.012);
           const p = this.cellToXY(0, ev.row);
@@ -378,6 +476,8 @@ export class BattleScene extends Phaser.Scene {
         case 'merged': {
           const p = this.cellToXY(ev.col, ev.row);
           this.flashCircle(p.x, p.y, 0xffff66, 44);
+          this.ringFlash(p.x, p.y, 0xffff66, 30);
+          this.sparks(p.x, p.y, 0xfff59d, 10);
           const surv = this.battle.animals.find((a) => a.col === ev.col && a.row === ev.row);
           if (surv) {
             const v = this.animalViews.get(surv.id);
@@ -389,11 +489,18 @@ export class BattleScene extends Phaser.Scene {
         case 'explosion': {
           const p = this.cellToXY(ev.col, ev.row);
           this.flashCircle(p.x, p.y, 0xff9800, 56);
+          this.ringFlash(p.x, p.y, 0xffcc80, 40);
+          this.sparks(p.x, p.y, 0xffb74d, 16);
+          this.puff(p.x, p.y, 0x8d6e63, 8, 30);
           break;
         }
         case 'gas': {
           const p = this.cellToXY(ev.col, ev.row);
           this.flashCircle(p.x, p.y, 0xab47bc, LAYOUT.cellW * (ev.radius + 0.5));
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            this.puff(p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 20, 0xba68c8, 3, 20);
+          }
           break;
         }
         case 'won': {
@@ -432,6 +539,78 @@ export class BattleScene extends Phaser.Scene {
   private flashCircle(x: number, y: number, color: number, radius: number): void {
     const c = this.add.circle(x, y, radius, color, 0.5).setDepth(80);
     this.tweens.add({ targets: c, alpha: 0, scale: 1.5, duration: 420, onComplete: () => c.destroy() });
+  }
+
+  private ringFlash(x: number, y: number, color: number, radius: number): void {
+    const r = this.add.circle(x, y, radius, 0x000000, 0).setDepth(81);
+    r.setStrokeStyle(4, color, 0.9);
+    this.tweens.add({
+      targets: r,
+      scale: 1.8,
+      alpha: 0,
+      duration: 380,
+      ease: 'Cubic.easeOut',
+      onComplete: () => r.destroy(),
+    });
+  }
+
+  private puff(x: number, y: number, color: number, n: number, spread = 26): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * spread;
+      const c = this.add
+        .circle(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6, 3 + Math.random() * 4, color, 0.5)
+        .setDepth(79);
+      this.tweens.add({
+        targets: c,
+        x: c.x + Math.cos(a) * 14,
+        y: c.y - 18 - Math.random() * 10,
+        alpha: 0,
+        scale: 1.6,
+        duration: 420 + Math.random() * 200,
+        ease: 'Cubic.easeOut',
+        onComplete: () => c.destroy(),
+      });
+    }
+  }
+
+  private sparks(x: number, y: number, color: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 30 + Math.random() * 50;
+      const c = this.add.circle(x, y, 2 + Math.random() * 2, color, 0.95).setDepth(82);
+      this.tweens.add({
+        targets: c,
+        x: x + Math.cos(a) * sp,
+        y: y + Math.sin(a) * sp,
+        alpha: 0,
+        duration: 300 + Math.random() * 160,
+        ease: 'Cubic.easeOut',
+        onComplete: () => c.destroy(),
+      });
+    }
+  }
+
+  private flyKey(x: number, y: number, toX: number, toY: number, onDone: () => void): void {
+    const k = this.add.container(x, y).setDepth(160);
+    const g = this.add.graphics();
+    g.fillStyle(0xffd700, 1);
+    g.fillCircle(0, -6, 6);
+    g.fillRect(-2, -2, 4, 14);
+    g.fillRect(-2, 8, 8, 3);
+    k.add(g);
+    this.tweens.add({
+      targets: k,
+      x: toX,
+      y: toY,
+      scale: 0.6,
+      duration: 450,
+      ease: 'Cubic.easeIn',
+      onComplete: () => {
+        k.destroy();
+        onDone();
+      },
+    });
   }
 
   private showRunEnd(won: boolean): void {
@@ -509,15 +688,15 @@ export class BattleScene extends Phaser.Scene {
 
   private makeAnimalView(a: AnimalEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const shadow = this.add.ellipse(0, 30, 62, 14, 0x000000, 0.2);
+    const shadow = this.add.ellipse(0, 32, 54, 12, 0x000000, 0.26);
     const rig = this.add.container(0, 0);
     const spr = this.add.image(0, -4, spriteKey(a.cardId)).setScale(74 / 64);
     rig.add(spr);
     const tierLabel = this.add
       .text(26, -30, '', { ...MONO, fontSize: '15px', color: '#ffff00', fontStyle: 'bold' })
       .setOrigin(0.5);
-    const hpBg = this.add.rectangle(0, 45, 74, 7, 0x212121);
-    const hpFill = this.add.rectangle(-37, 45, 74, 7, 0x4caf50).setOrigin(0, 0.5);
+    const hpBg = this.add.rectangle(0, 49, 60, 6, 0x263238);
+    const hpFill = this.add.rectangle(-30, 49, 60, 6, 0x66bb6a).setOrigin(0, 0.5);
     const warn = this.add
       .text(0, 14, '', { ...MONO, fontSize: '18px', color: '#ff1744', fontStyle: 'bold' })
       .setOrigin(0.5)
@@ -543,7 +722,10 @@ export class BattleScene extends Phaser.Scene {
   private updateAnimalView(view: Phaser.GameObjects.Container, a: AnimalEntity): void {
     const frac = Math.max(0, a.hp / a.maxHp);
     const last = (view.getData('lastFrac') as number | undefined) ?? 1;
-    if (frac < last - 0.001) this.punch(view);
+    if (frac < last - 0.001) {
+      this.punch(view);
+      this.sparks(view.x, view.y, 0xffffff, 5);
+    }
     view.setData('lastFrac', frac);
     const hpFill = view.getData('hpFill') as Phaser.GameObjects.Rectangle;
     hpFill.scaleX = frac;
@@ -584,14 +766,14 @@ export class BattleScene extends Phaser.Scene {
 
   private makeAlienView(al: AlienEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const shadow = this.add.ellipse(0, 30, 56, 12, 0x000000, 0.2);
+    const shadow = this.add.ellipse(0, 32, 48, 10, 0x000000, 0.26);
     const rig = this.add.container(0, 0);
     const body = this.add.image(0, -2, spriteKey(al.alienId)).setScale(68 / 64);
     rig.add(body);
-    const shieldBg = this.add.rectangle(0, 40, 64, 5, 0x212121);
-    const shieldFill = this.add.rectangle(-32, 40, 64, 5, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
-    const hpBg = this.add.rectangle(0, 47, 64, 6, 0x212121);
-    const hpFill = this.add.rectangle(-32, 47, 64, 6, 0xef5350).setOrigin(0, 0.5);
+    const shieldBg = this.add.rectangle(0, 44, 56, 4, 0x263238);
+    const shieldFill = this.add.rectangle(-28, 44, 56, 4, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
+    const hpBg = this.add.rectangle(0, 50, 56, 5, 0x263238);
+    const hpFill = this.add.rectangle(-28, 50, 56, 5, 0xef5350).setOrigin(0, 0.5);
     const stun = this.add.text(0, -42, '💫', { fontSize: '18px' }).setOrigin(0.5).setVisible(false);
     c.add([shadow, rig, shieldBg, shieldFill, hpBg, hpFill, stun]);
     c.setData('rig', rig);
@@ -617,8 +799,14 @@ export class BattleScene extends Phaser.Scene {
     const frac = Math.max(0, al.hp / al.maxHp);
     hpFill.scaleX = frac;
     const last = (view.getData('lastFrac') as number | undefined) ?? 1;
-    if (frac < last - 0.001) this.punch(view);
+    if (frac < last - 0.001) {
+      this.punch(view);
+      this.sparks(view.x, view.y, 0xffffff, 5);
+    }
     view.setData('lastFrac', frac);
+    const lx = view.getData('lastX') as number | undefined;
+    if (lx !== undefined && al.x < lx && Math.random() < 0.05) this.puff(view.x, view.y + 26, 0x9e9e9e, 1, 8);
+    view.setData('lastX', al.x);
     const shieldFill = view.getData('shieldFill') as Phaser.GameObjects.Rectangle;
     if (al.maxShield > 0) {
       shieldFill.setVisible(true);
@@ -673,6 +861,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private popRemove(view: Phaser.GameObjects.Container): void {
+    this.puff(view.x, view.y, 0xe0e0e0, 6, 20);
     this.tweens.add({
       targets: view,
       scale: 1.3,
@@ -689,8 +878,23 @@ export class BattleScene extends Phaser.Scene {
       seen.add(p.id);
       let view = this.projViews.get(p.id);
       if (!view) {
-        view = this.add.circle(0, 0, 7, 0x6d4c41).setDepth(60);
+        view = this.add.container(0, 0).setDepth(60);
+        const tail = this.add.ellipse(-11, 0, 22, 7, 0x8d6e63, 0.45);
+        const glow = this.add.circle(0, 0, 10, 0xffe0b2, 0.45);
+        const core = this.add.circle(0, 0, 6, 0x5d4037);
+        view.add([tail, glow, core]);
         this.projViews.set(p.id, view);
+        // muzzle flash + shooter recoil at the firing cell
+        const from = this.cellToXY(p.fromCol, p.fromRow);
+        this.sparks(from.x + 18, from.y, 0xffe0b2, 4);
+        const shooter = this.battle.animals.find((a) => a.col === p.fromCol && a.row === p.fromRow);
+        if (shooter) {
+          const sv = this.animalViews.get(shooter.id);
+          if (sv) {
+            const rig = sv.getData('rig') as Phaser.GameObjects.Container;
+            this.tweens.add({ targets: rig, scaleX: 0.85, scaleY: 1.12, duration: 60, yoyo: true, ease: 'Quad.easeOut' });
+          }
+        }
       }
       view.setPosition(
         LAYOUT.lawnX + p.row * LAYOUT.cellW + LAYOUT.cellW / 2,

@@ -294,6 +294,8 @@ export class Battle {
       id: this.nextId++,
       x: a.col + 0.6,
       row: a.row,
+      fromCol: a.col,
+      fromRow: a.row,
       damage: (def.damage ?? 20) * (tier?.dmgMult ?? 1),
       speed: 7,
       piercing: tier?.ability === 'piercing',
@@ -460,7 +462,7 @@ export class Battle {
     if (idx === -1) return false;
     const k = this.keyDrops[idx];
     this.keys += k.amount;
-    this.events.push({ type: 'keyCollected', amount: k.amount });
+    this.events.push({ type: 'keyCollected', amount: k.amount, col: k.col, row: k.row });
     this.keyDrops.splice(idx, 1);
     return true;
   }
