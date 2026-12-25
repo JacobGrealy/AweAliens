@@ -11,7 +11,6 @@ import type { AnimalEntity, AlienEntity } from '../core/types';
 
 const CARD_W = LAYOUT.cardW;
 const CARD_H = LAYOUT.cardH;
-const CARD_GAP = 8;
 
 const MONO = { fontFamily: 'monospace' } as const;
 
@@ -43,9 +42,8 @@ export class BattleScene extends Phaser.Scene {
   private handContainer!: Phaser.GameObjects.Container;
   private hoverGfx!: Phaser.GameObjects.Graphics;
   private selGfx!: Phaser.GameObjects.Graphics;
-  private handScroll = 0;
-  private handPress: { x: number; y: number; scroll: number; uid: number } | null = null;
-  private handProgFill!: Phaser.GameObjects.Rectangle;
+  private handFocus = 0;
+  private handPress: { x: number; uid: number; focus: number; moved: boolean } | null = null;
 
   private endOverlay: Phaser.GameObjects.Container | null = null;
   private acc = 0;
@@ -88,7 +86,6 @@ export class BattleScene extends Phaser.Scene {
     this.hoverGfx = this.add.graphics().setDepth(5);
     this.selGfx = this.add.graphics().setDepth(6);
     this.handContainer = this.add.container(0, 0).setDepth(110);
-    this.buildHandChrome();
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
@@ -217,58 +214,6 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(100);
   }
 
-  // ------------------------------------------------------------- hand carousel
-  private handBaseX(): number {
-    return 40;
-  }
-
-  private handViewW(): number {
-    return this.scale.width - 2 * this.handBaseX();
-  }
-
-  private handStep(): number {
-    return LAYOUT.handStep;
-  }
-
-  private handMaxScroll(): number {
-    const totalW = this.battle.hand.hand.length * this.handStep() - CARD_GAP;
-    return Math.max(0, totalW - this.handViewW());
-  }
-
-  private buildHandChrome(): void {
-    // Mask so scrolled-off cards don't bleed over the lawn.
-    const mask = this.make.graphics();
-    mask.fillStyle(0xffffff, 1);
-    mask.fillRect(this.handBaseX(), LAYOUT.handY - 10, this.handViewW(), CARD_H + 20);
-    this.handContainer.setMask(mask.createGeometryMask());
-
-    this.add.rectangle(this.scale.width / 2, LAYOUT.handY + CARD_H + 14, this.handViewW(), 6, 0x37474f).setDepth(100);
-    this.handProgFill = this.add
-      .rectangle(this.scale.width / 2 - this.handViewW() / 2, LAYOUT.handY + CARD_H + 14, this.handViewW(), 6, 0x29b6f6)
-      .setOrigin(0, 0.5)
-      .setDepth(101);
-  }
-
-  private snapHand(): void {
-    const step = this.handStep();
-    const target = Phaser.Math.Clamp(Math.round(this.handScroll / step) * step, 0, this.handMaxScroll());
-    this.tweens.add({
-      targets: this,
-      handScroll: target,
-      duration: 160,
-      ease: 'Quad.out',
-      onUpdate: () => this.syncHand(),
-    });
-  }
-
-  private ensureCardVisible(uid: number): void {
-    const idx = this.battle.hand.hand.findIndex((c) => c.uid === uid);
-    if (idx < 0) return;
-    const target = Phaser.Math.Clamp(idx * this.handStep() - (this.handViewW() - this.handStep()) / 2, 0, this.handMaxScroll());
-    this.handScroll = target;
-    this.syncHand();
-  }
-
   // ------------------------------------------------------------- input
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     if (this.endOverlay || this.battle.status !== 'playing') return;
@@ -277,7 +222,7 @@ export class BattleScene extends Phaser.Scene {
     const hit = this.hitHandCard(x, y);
     if (hit !== null) {
       // Potential swipe: a tap (little movement) selects on pointerup.
-      this.handPress = { x, y, scroll: this.handScroll, uid: hit };
+      this.handPress = { x, focus: this.handFocus, uid: hit, moved: false };
       return;
     }
 
@@ -340,8 +285,12 @@ export class BattleScene extends Phaser.Scene {
     if (this.handPress) {
       const dx = pointer.x - this.handPress.x;
       if (Math.abs(dx) > 8) {
-        this.handScroll = Phaser.Math.Clamp(this.handPress.scroll - dx, 0, this.handMaxScroll());
-        this.syncHand();
+        this.handPress.moved = true;
+        const nf = Phaser.Math.Clamp(this.handPress.focus - Math.round(dx / 90), 0, Math.max(0, this.battle.hand.hand.length - 3));
+        if (nf !== this.handFocus) {
+          this.handFocus = nf;
+          this.syncHand();
+        }
       }
       return;
     }
@@ -354,25 +303,20 @@ export class BattleScene extends Phaser.Scene {
     this.hoverGfx.fillRect(p.x - LAYOUT.cellW / 2, p.y - LAYOUT.cellH / 2, LAYOUT.cellW, LAYOUT.cellH);
   }
 
-  private onPointerUp(pointer: Phaser.Input.Pointer): void {
+  private onPointerUp(_pointer: Phaser.Input.Pointer): void {
     const press = this.handPress;
     this.handPress = null;
-    if (!press) return;
-    const moved = Math.abs(pointer.x - press.x) > 8 || Math.abs(pointer.y - press.y) > 8;
-    if (!moved) {
-      this.selectedAnimal = null;
-      this.selectedCardUid = press.uid;
-      this.updateSelectionVisuals();
-      this.ensureCardVisible(press.uid);
-    } else {
-      this.snapHand();
-    }
+    if (!press || press.moved) return; // a moved press already shifted focus during pointermove
+    this.selectedAnimal = null;
+    this.selectedCardUid = press.uid;
+    this.updateSelectionVisuals();
   }
 
   private hitHandCard(x: number, y: number): number | null {
     for (const [uid, view] of this.handViews) {
-      if (view.x < this.handBaseX() - CARD_W / 2 || view.x > this.scale.width - this.handBaseX() + CARD_W / 2) continue;
-      if (Math.abs(x - view.x) <= CARD_W / 2 + 4 && Math.abs(y - view.y) <= CARD_H / 2 + 6) {
+      const hw = (CARD_W / 2) * view.scaleX + 4;
+      const hh = (CARD_H / 2) * view.scaleY + 6;
+      if (Math.abs(x - view.x) <= hw && Math.abs(y - view.y) <= hh) {
         return uid;
       }
     }
@@ -383,8 +327,7 @@ export class BattleScene extends Phaser.Scene {
     this.hoverGfx.clear();
     for (const [uid, view] of this.handViews) {
       const selected = uid === this.selectedCardUid;
-      view.setScale(selected ? 1.12 : 1);
-      const border = view.getData('border') as Phaser.GameObjects.Rectangle | undefined;
+      const border = view.getData('border') as Phaser.GameObjects.Graphics | undefined;
       if (border) border.setVisible(selected);
     }
 
@@ -697,10 +640,17 @@ export class BattleScene extends Phaser.Scene {
   private syncHand(): void {
     const hand = this.battle.hand.hand;
     const seen = new Set<number>();
-    this.handScroll = Phaser.Math.Clamp(this.handScroll, 0, this.handMaxScroll());
-    const step = this.handStep();
-    const baseX = this.handBaseX() + CARD_W / 2;
     const n = hand.length;
+    this.handFocus = Phaser.Math.Clamp(this.handFocus, 0, Math.max(0, n - 3));
+
+    // Fit-to-width: an enlarged focus trio plus smaller neighbours, all on screen.
+    const bigSlot = CARD_W + 10;
+    const smallSlot = 58;
+    const slots = hand.map((_, i) => (Math.abs(i - this.handFocus) <= 1 ? bigSlot : smallSlot));
+    const natural = slots.reduce((a, b) => a + b, 0);
+    const k = Math.min(1, (this.scale.width - 16) / natural);
+    let cursor = (this.scale.width - natural * k) / 2;
+
     hand.forEach((card, i) => {
       seen.add(card.uid);
       let view = this.handViews.get(card.uid);
@@ -709,14 +659,16 @@ export class BattleScene extends Phaser.Scene {
         this.handViews.set(card.uid, view);
         this.handContainer.add(view);
       }
-      // Overlapping hand-fan: slight rotation, later cards on top, selected pops.
-      view.setPosition(baseX + i * step - this.handScroll, LAYOUT.handY + CARD_H / 2);
-      view.setRotation((i - (n - 1) / 2) * 0.035);
-      view.setDepth(card.uid === this.selectedCardUid ? 500 : i);
+      const big = i >= this.handFocus && i <= this.handFocus + 2;
+      const selected = card.uid === this.selectedCardUid;
+      const cx = cursor + (slots[i] * k) / 2;
+      cursor += slots[i] * k;
+      view.setPosition(cx, LAYOUT.handY + CARD_H / 2);
+      view.setScale(big ? (selected ? 1.06 : 1) : selected ? 0.62 : 0.5);
+      view.setRotation(0);
+      view.setDepth(selected ? 500 : big ? 100 + i : i);
       this.updateCardView(view, card.cardId);
     });
-    const max = this.handMaxScroll();
-    this.handProgFill.scaleX = max > 0 ? this.handScroll / max : 1;
     for (const [uid, view] of this.handViews) {
       if (!seen.has(uid)) {
         view.destroy();
