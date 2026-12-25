@@ -42,8 +42,6 @@ export class BattleScene extends Phaser.Scene {
   private handContainer!: Phaser.GameObjects.Container;
   private hoverGfx!: Phaser.GameObjects.Graphics;
   private selGfx!: Phaser.GameObjects.Graphics;
-  private handFocus = 0;
-  private handPress: { x: number; uid: number; focus: number; moved: boolean } | null = null;
 
   private endOverlay: Phaser.GameObjects.Container | null = null;
   private acc = 0;
@@ -89,7 +87,6 @@ export class BattleScene extends Phaser.Scene {
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
-    this.input.on('pointerup', this.onPointerUp, this);
     this.input.keyboard?.on('keydown-R', () => this.newRun());
 
     if (this.run.currentEncounter.intro) {
@@ -221,8 +218,11 @@ export class BattleScene extends Phaser.Scene {
 
     const hit = this.hitHandCard(x, y);
     if (hit !== null) {
-      // Potential swipe: a tap (little movement) selects on pointerup.
-      this.handPress = { x, focus: this.handFocus, uid: hit, moved: false };
+      // Tap selects; re-tap deselects.
+      this.selectedAnimal = null;
+      this.selectedCardUid = this.selectedCardUid === hit ? null : hit;
+      this.syncHand();
+      this.updateSelectionVisuals();
       return;
     }
 
@@ -282,18 +282,6 @@ export class BattleScene extends Phaser.Scene {
   private onPointerMove(pointer: Phaser.Input.Pointer): void {
     this.hoverGfx.clear();
     if (this.endOverlay || this.battle.status !== 'playing') return;
-    if (this.handPress) {
-      const dx = pointer.x - this.handPress.x;
-      if (Math.abs(dx) > 8) {
-        this.handPress.moved = true;
-        const nf = Phaser.Math.Clamp(this.handPress.focus - Math.round(dx / 90), 0, Math.max(0, this.battle.hand.hand.length - 3));
-        if (nf !== this.handFocus) {
-          this.handFocus = nf;
-          this.syncHand();
-        }
-      }
-      return;
-    }
     if (this.selectedCardUid === null) return;
     const cell = this.xyToCell(pointer.x, pointer.y);
     if (!cell) return;
@@ -303,29 +291,9 @@ export class BattleScene extends Phaser.Scene {
     this.hoverGfx.fillRect(p.x - LAYOUT.cellW / 2, p.y - LAYOUT.cellH / 2, LAYOUT.cellW, LAYOUT.cellH);
   }
 
-  private onPointerUp(_pointer: Phaser.Input.Pointer): void {
-    const press = this.handPress;
-    this.handPress = null;
-    if (!press || press.moved) return; // a moved press already shifted focus during pointermove
-    this.selectedAnimal = null;
-    const wasSelected = this.selectedCardUid === press.uid;
-    this.selectedCardUid = wasSelected ? null : press.uid; // re-tap toggles off
-    if (!wasSelected) {
-      // Center the enlarged window on the newly tapped card.
-      const idx = this.battle.hand.hand.findIndex((c) => c.uid === press.uid);
-      if (idx >= 0) {
-        this.handFocus = Phaser.Math.Clamp(idx - 1, 0, Math.max(0, this.battle.hand.hand.length - 3));
-      }
-    }
-    this.syncHand();
-    this.updateSelectionVisuals();
-  }
-
   private hitHandCard(x: number, y: number): number | null {
     for (const [uid, view] of this.handViews) {
-      const hw = (CARD_W / 2) * view.scaleX + 4;
-      const hh = (CARD_H / 2) * view.scaleY + 6;
-      if (Math.abs(x - view.x) <= hw && Math.abs(y - view.y) <= hh) {
+      if (Math.abs(x - view.x) <= CARD_W / 2 + 4 && Math.abs(y - view.y) <= CARD_H / 2 + 6) {
         return uid;
       }
     }
@@ -649,17 +617,10 @@ export class BattleScene extends Phaser.Scene {
   private syncHand(): void {
     const hand = this.battle.hand.hand;
     const seen = new Set<number>();
-    const n = hand.length;
-    this.handFocus = Phaser.Math.Clamp(this.handFocus, 0, Math.max(0, n - 3));
-
-    // Fit-to-width: an enlarged focus trio plus smaller neighbours, all on screen.
-    const bigSlot = CARD_W + 10;
-    const smallSlot = 58;
-    const slots = hand.map((_, i) => (Math.abs(i - this.handFocus) <= 1 ? bigSlot : smallSlot));
-    const natural = slots.reduce((a, b) => a + b, 0);
-    const k = Math.min(1, (this.scale.width - 16) / natural);
-    let cursor = (this.scale.width - natural * k) / 2;
-
+    const perRow = 5; // 2-row grid: max hand 10 = 5 x 2
+    const gap = 8;
+    const totalW = perRow * CARD_W + (perRow - 1) * gap;
+    const startX = (this.scale.width - totalW) / 2 + CARD_W / 2;
     hand.forEach((card, i) => {
       seen.add(card.uid);
       let view = this.handViews.get(card.uid);
@@ -668,14 +629,13 @@ export class BattleScene extends Phaser.Scene {
         this.handViews.set(card.uid, view);
         this.handContainer.add(view);
       }
-      const big = i >= this.handFocus && i <= this.handFocus + 2;
+      const r = Math.floor(i / perRow);
+      const c = i % perRow;
       const selected = card.uid === this.selectedCardUid;
-      const cx = cursor + (slots[i] * k) / 2;
-      cursor += slots[i] * k;
-      view.setPosition(cx, LAYOUT.handY + CARD_H / 2);
-      view.setScale(big ? (selected ? 1.06 : 1) : selected ? 0.62 : 0.5);
+      view.setPosition(startX + c * (CARD_W + gap), LAYOUT.handY + r * (CARD_H + gap) + CARD_H / 2);
+      view.setScale(selected ? 1.06 : 1);
       view.setRotation(0);
-      view.setDepth(selected ? 500 : big ? 100 + i : i);
+      view.setDepth(selected ? 500 : i);
       this.updateCardView(view, card.cardId);
     });
     for (const [uid, view] of this.handViews) {
@@ -704,7 +664,7 @@ export class BattleScene extends Phaser.Scene {
     g.lineStyle(2, isSpell ? 0xb39ddb : 0xd7ccc8, 1);
     g.strokeRoundedRect(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 9);
     g.fillStyle(isSpell ? 0x5e35b1 : 0xe6ddc9, 1);
-    g.fillRect(-w / 2 + 6, h / 2 - 42, w - 12, 36);
+    g.fillRect(-w / 2 + 6, h / 2 - 26, w - 12, 20);
     c.add(g);
 
     const border = this.add.graphics();
@@ -713,21 +673,21 @@ export class BattleScene extends Phaser.Scene {
     border.setVisible(false);
     c.add(border);
 
-    const costRing = this.add.circle(-w / 2 + 26, -h / 2 + 26, 23, 0, 0).setStrokeStyle(3, 0xffb300, 1);
-    const costBg = this.add.circle(-w / 2 + 26, -h / 2 + 26, 20, 0xffd700);
+    const costRing = this.add.circle(-w / 2 + 18, -h / 2 + 18, 16, 0, 0).setStrokeStyle(2.5, 0xffb300, 1);
+    const costBg = this.add.circle(-w / 2 + 18, -h / 2 + 18, 13, 0xffd700);
     const costText = this.add
-      .text(-w / 2 + 26, -h / 2 + 26, String(def.cost), {
+      .text(-w / 2 + 18, -h / 2 + 18, String(def.cost), {
         ...MONO,
-        fontSize: '20px',
+        fontSize: '14px',
         color: '#3e2723',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    const icon = this.add.image(0, -28, spriteKey(cardId)).setScale(1.3);
+    const icon = this.add.image(0, -12, spriteKey(cardId)).setScale(0.7);
     const name = this.add
-      .text(0, h / 2 - 24, def.name, {
+      .text(0, h / 2 - 16, def.name, {
         ...MONO,
-        fontSize: '16px',
+        fontSize: '11px',
         color: isSpell ? '#ffffff' : '#3e2723',
         fontStyle: 'bold',
       })

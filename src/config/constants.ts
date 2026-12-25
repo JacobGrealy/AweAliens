@@ -31,10 +31,9 @@ export const LAYOUT = {
   lawnY: 96, // top edge of the lawn (aliens spawn up here, march down)
   cellW: 140, // width per lane (grid rows map across x)
   cellH: 128, // height per depth step (grid cols map down y)
-  handY: 1320, // top of the hand fan
-  cardW: 196,
-  cardH: 200,
-  handStep: 140, // horizontal overlap step for the hand fan
+  handY: 1320, // top of the 5x2 hand grid
+  cardW: 132,
+  cardH: 110,
   hudX: 16,
 } as const;
 
