@@ -43,10 +43,9 @@ export class DraftScene extends Phaser.Scene {
         width / 2,
         112,
         `Pick a card to add — or thin your deck.  ${zoneName(this.run.currentEncounter.zone)} · Encounter ${this.run.encounterIndex + 1}/${this.run.encounters.length} done.`,
-        { ...MONO, fontSize: '18px', color: '#eceff1' },
+        { ...MONO, fontSize: '18px', color: '#eceff1', wordWrap: { width: width - 40 } },
       )
       .setOrigin(0.5)
-      .setWordWrap({ width: width - 40 })
       .setDepth(1);
     this.add
       .text(width / 2, 140, `Wall ${this.run.wallHp}/${WALL.maxHp} · Deck ${this.run.deck.length} · Seed ${this.run.seed}`, {
