@@ -43,6 +43,9 @@ export class BattleScene extends Phaser.Scene {
   private handContainer!: Phaser.GameObjects.Container;
   private hoverGfx!: Phaser.GameObjects.Graphics;
   private selGfx!: Phaser.GameObjects.Graphics;
+  private handScroll = 0;
+  private handPress: { x: number; y: number; scroll: number; uid: number } | null = null;
+  private handProgFill!: Phaser.GameObjects.Rectangle;
 
   private endOverlay: Phaser.GameObjects.Container | null = null;
   private acc = 0;
@@ -85,9 +88,11 @@ export class BattleScene extends Phaser.Scene {
     this.hoverGfx = this.add.graphics().setDepth(5);
     this.selGfx = this.add.graphics().setDepth(6);
     this.handContainer = this.add.container(0, 0).setDepth(110);
+    this.buildHandChrome();
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
+    this.input.on('pointerup', this.onPointerUp, this);
     this.input.keyboard?.on('keydown-R', () => this.newRun());
 
     if (this.run.currentEncounter.intro) {
@@ -212,6 +217,58 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(100);
   }
 
+  // ------------------------------------------------------------- hand carousel
+  private handBaseX(): number {
+    return 40;
+  }
+
+  private handViewW(): number {
+    return this.scale.width - 2 * this.handBaseX();
+  }
+
+  private handStep(): number {
+    return CARD_W + CARD_GAP;
+  }
+
+  private handMaxScroll(): number {
+    const totalW = this.battle.hand.hand.length * this.handStep() - CARD_GAP;
+    return Math.max(0, totalW - this.handViewW());
+  }
+
+  private buildHandChrome(): void {
+    // Mask so scrolled-off cards don't bleed over the lawn.
+    const mask = this.make.graphics();
+    mask.fillStyle(0xffffff, 1);
+    mask.fillRect(this.handBaseX(), LAYOUT.handY - 10, this.handViewW(), CARD_H + 20);
+    this.handContainer.setMask(mask.createGeometryMask());
+
+    this.add.rectangle(this.scale.width / 2, LAYOUT.handY + CARD_H + 14, this.handViewW(), 6, 0x37474f).setDepth(100);
+    this.handProgFill = this.add
+      .rectangle(this.scale.width / 2 - this.handViewW() / 2, LAYOUT.handY + CARD_H + 14, this.handViewW(), 6, 0x29b6f6)
+      .setOrigin(0, 0.5)
+      .setDepth(101);
+  }
+
+  private snapHand(): void {
+    const step = this.handStep();
+    const target = Phaser.Math.Clamp(Math.round(this.handScroll / step) * step, 0, this.handMaxScroll());
+    this.tweens.add({
+      targets: this,
+      handScroll: target,
+      duration: 160,
+      ease: 'Quad.out',
+      onUpdate: () => this.syncHand(),
+    });
+  }
+
+  private ensureCardVisible(uid: number): void {
+    const idx = this.battle.hand.hand.findIndex((c) => c.uid === uid);
+    if (idx < 0) return;
+    const target = Phaser.Math.Clamp(idx * this.handStep() - (this.handViewW() - this.handStep()) / 2, 0, this.handMaxScroll());
+    this.handScroll = target;
+    this.syncHand();
+  }
+
   // ------------------------------------------------------------- input
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     if (this.endOverlay || this.battle.status !== 'playing') return;
@@ -219,9 +276,8 @@ export class BattleScene extends Phaser.Scene {
 
     const hit = this.hitHandCard(x, y);
     if (hit !== null) {
-      this.selectedAnimal = null;
-      this.selectedCardUid = hit;
-      this.updateSelectionVisuals();
+      // Potential swipe: a tap (little movement) selects on pointerup.
+      this.handPress = { x, y, scroll: this.handScroll, uid: hit };
       return;
     }
 
@@ -281,6 +337,14 @@ export class BattleScene extends Phaser.Scene {
   private onPointerMove(pointer: Phaser.Input.Pointer): void {
     this.hoverGfx.clear();
     if (this.endOverlay || this.battle.status !== 'playing') return;
+    if (this.handPress) {
+      const dx = pointer.x - this.handPress.x;
+      if (Math.abs(dx) > 8) {
+        this.handScroll = Phaser.Math.Clamp(this.handPress.scroll - dx, 0, this.handMaxScroll());
+        this.syncHand();
+      }
+      return;
+    }
     if (this.selectedCardUid === null) return;
     const cell = this.xyToCell(pointer.x, pointer.y);
     if (!cell) return;
@@ -290,8 +354,24 @@ export class BattleScene extends Phaser.Scene {
     this.hoverGfx.fillRect(p.x - LAYOUT.cellW / 2, p.y - LAYOUT.cellH / 2, LAYOUT.cellW, LAYOUT.cellH);
   }
 
+  private onPointerUp(pointer: Phaser.Input.Pointer): void {
+    const press = this.handPress;
+    this.handPress = null;
+    if (!press) return;
+    const moved = Math.abs(pointer.x - press.x) > 8 || Math.abs(pointer.y - press.y) > 8;
+    if (!moved) {
+      this.selectedAnimal = null;
+      this.selectedCardUid = press.uid;
+      this.updateSelectionVisuals();
+      this.ensureCardVisible(press.uid);
+    } else {
+      this.snapHand();
+    }
+  }
+
   private hitHandCard(x: number, y: number): number | null {
     for (const [uid, view] of this.handViews) {
+      if (view.x < this.handBaseX() - CARD_W / 2 || view.x > this.scale.width - this.handBaseX() + CARD_W / 2) continue;
       if (Math.abs(x - view.x) <= CARD_W / 2 + 4 && Math.abs(y - view.y) <= CARD_H / 2 + 6) {
         return uid;
       }
@@ -617,9 +697,9 @@ export class BattleScene extends Phaser.Scene {
   private syncHand(): void {
     const hand = this.battle.hand.hand;
     const seen = new Set<number>();
-    const perRow = 5; // 2-row grid: max hand 10 = 5 x 2
-    const totalW = perRow * CARD_W + (perRow - 1) * CARD_GAP;
-    const startX = (this.scale.width - totalW) / 2 + CARD_W / 2;
+    this.handScroll = Phaser.Math.Clamp(this.handScroll, 0, this.handMaxScroll());
+    const step = this.handStep();
+    const baseX = this.handBaseX() + CARD_W / 2;
     hand.forEach((card, i) => {
       seen.add(card.uid);
       let view = this.handViews.get(card.uid);
@@ -628,11 +708,11 @@ export class BattleScene extends Phaser.Scene {
         this.handViews.set(card.uid, view);
         this.handContainer.add(view);
       }
-      const r = Math.floor(i / perRow);
-      const c = i % perRow;
-      view.setPosition(startX + c * (CARD_W + CARD_GAP), LAYOUT.handY + r * (CARD_H + CARD_GAP) + CARD_H / 2);
+      view.setPosition(baseX + i * step - this.handScroll, LAYOUT.handY + CARD_H / 2);
       this.updateCardView(view, card.cardId);
     });
+    const max = this.handMaxScroll();
+    this.handProgFill.scaleX = max > 0 ? this.handScroll / max : 1;
     for (const [uid, view] of this.handViews) {
       if (!seen.has(uid)) {
         view.destroy();
@@ -648,20 +728,20 @@ export class BattleScene extends Phaser.Scene {
     const border = this.add.rectangle(0, 0, CARD_W + 10, CARD_H + 10, 0xffff00).setVisible(false);
     const frame = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x5d4037);
     const bg = this.add.rectangle(0, 0, CARD_W - 6, CARD_H - 6, isSpell ? 0x7e57c2 : 0xf5f0e1);
-    const costBg = this.add.circle(-CARD_W / 2 + 16, -CARD_H / 2 + 16, 15, 0xffd700);
+    const costBg = this.add.circle(-CARD_W / 2 + 24, -CARD_H / 2 + 24, 20, 0xffd700);
     const costText = this.add
-      .text(-CARD_W / 2 + 16, -CARD_H / 2 + 16, String(def.cost), {
+      .text(-CARD_W / 2 + 24, -CARD_H / 2 + 24, String(def.cost), {
         ...MONO,
-        fontSize: '16px',
+        fontSize: '20px',
         color: '#3e2723',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    const icon = this.add.image(0, -14, spriteKey(cardId)).setScale(48 / 64);
+    const icon = this.add.image(0, -34, spriteKey(cardId)).setScale(1.4);
     const name = this.add
-      .text(0, CARD_H / 2 - 18, def.name, {
+      .text(0, CARD_H / 2 - 26, def.name, {
         ...MONO,
-        fontSize: '11px',
+        fontSize: '16px',
         color: isSpell ? '#ffffff' : '#3e2723',
       })
       .setOrigin(0.5);

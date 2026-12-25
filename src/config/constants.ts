@@ -31,9 +31,9 @@ export const LAYOUT = {
   lawnY: 96, // top edge of the lawn (aliens spawn up here, march down)
   cellW: 140, // width per lane (grid rows map across x)
   cellH: 98, // height per depth step (grid cols map down y)
-  handY: 1060, // top of the 2-row hand
-  cardW: 132,
-  cardH: 104,
+  handY: 1046, // top of the single-row swipe carousel
+  cardW: 196,
+  cardH: 200,
   hudX: 16,
 } as const;
 
