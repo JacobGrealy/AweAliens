@@ -308,11 +308,14 @@ export class BattleScene extends Phaser.Scene {
     this.handPress = null;
     if (!press || press.moved) return; // a moved press already shifted focus during pointermove
     this.selectedAnimal = null;
-    this.selectedCardUid = press.uid;
-    // Center the enlarged window on the tapped card so it + its neighbors pop.
-    const idx = this.battle.hand.hand.findIndex((c) => c.uid === press.uid);
-    if (idx >= 0) {
-      this.handFocus = Phaser.Math.Clamp(idx - 1, 0, Math.max(0, this.battle.hand.hand.length - 3));
+    const wasSelected = this.selectedCardUid === press.uid;
+    this.selectedCardUid = wasSelected ? null : press.uid; // re-tap toggles off
+    if (!wasSelected) {
+      // Center the enlarged window on the newly tapped card.
+      const idx = this.battle.hand.hand.findIndex((c) => c.uid === press.uid);
+      if (idx >= 0) {
+        this.handFocus = Phaser.Math.Clamp(idx - 1, 0, Math.max(0, this.battle.hand.hand.length - 3));
+      }
     }
     this.syncHand();
     this.updateSelectionVisuals();
