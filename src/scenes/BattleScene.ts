@@ -509,7 +509,7 @@ export class BattleScene extends Phaser.Scene {
 
   private makeAnimalView(a: AnimalEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const shadow = this.add.ellipse(0, 42, 62, 14, 0x000000, 0.2);
+    const shadow = this.add.ellipse(0, 30, 62, 14, 0x000000, 0.2);
     const rig = this.add.container(0, 0);
     const spr = this.add.image(0, -4, spriteKey(a.cardId)).setScale(74 / 64);
     rig.add(spr);
@@ -584,7 +584,7 @@ export class BattleScene extends Phaser.Scene {
 
   private makeAlienView(al: AlienEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const shadow = this.add.ellipse(0, 46, 56, 12, 0x000000, 0.2);
+    const shadow = this.add.ellipse(0, 30, 56, 12, 0x000000, 0.2);
     const rig = this.add.container(0, 0);
     const body = this.add.image(0, -2, spriteKey(al.alienId)).setScale(68 / 64);
     rig.add(body);
@@ -651,7 +651,7 @@ export class BattleScene extends Phaser.Scene {
       const ph = view.getData('phase') as number;
       // march waddle: rock side-to-side + little hop
       rig.rotation = Math.sin(t * 7 + ph) * 0.09;
-      rig.y = -Math.abs(Math.cos(t * 7 + ph)) * 4;
+      rig.y = -Math.abs(Math.cos(t * 7 + ph)) * 3;
     }
   }
 
