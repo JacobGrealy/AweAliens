@@ -52,11 +52,16 @@ export class Battle {
   private waveIndex = 0;
   private skyDropTimer: number;
 
-  constructor(encounter: EncounterDef, collection: readonly string[], seed: number) {
+  constructor(
+    encounter: EncounterDef,
+    collection: readonly string[],
+    seed: number,
+    initialWallHp: number = WALL.maxHp,
+  ) {
     this.encounter = encounter;
     this.rng = new RNG(seed);
     this.keys = encounter.startingKeys;
-    this.wallHp = WALL.maxHp;
+    this.wallHp = initialWallHp;
     const deck = buildDeck(collection, this.rng);
     this.hand = createHandState(deck, HAND.startHand);
     this.hand.drawTimer = HAND.drawInterval; // first draw after a full interval
@@ -412,8 +417,12 @@ export class Battle {
           if (al.hp > 0) al.stunned = stun;
         }
       }
+    } else if (def.effect === 'draw') {
+      const n = def.value ?? 1;
+      for (let i = 0; i < n; i++) drawCard(this.hand, this.rng, HAND.maxHand);
+    } else if (def.effect === 'repair') {
+      this.wallHp = Math.min(WALL.maxHp, this.wallHp + (def.value ?? 20));
     }
-    // 'draw' / 'repair' spell effects arrive with the draft phase (Phase 2).
   }
 
   canMergeAt(fromCol: number, fromRow: number, toCol: number, toRow: number): boolean {

@@ -1,21 +1,25 @@
 import Phaser from 'phaser';
 import { Battle } from '../core/battle';
+import { Run } from '../core/run';
 import { GRID, HAND, WALL, LAYOUT } from '../config/constants';
-import { TUTORIAL_ENCOUNTER } from '../config/encounters';
+import { ZONE_1 } from '../config/zones';
 import { STARTER_DECK, deckToList } from '../config/deck';
 import { getCardDef } from '../config/registry';
 import { ANIMALS } from '../config/animals';
+import { cardGlyph, alienGlyph } from '../ui/icons';
 import type { AnimalEntity, AlienEntity } from '../core/types';
 
 const CARD_W = 96;
 const CARD_H = 112;
 const CARD_GAP = 8;
 
-const ANIMAL_STYLE: Record<string, { color: number; letter: string }> = {
-  scamper_monkey: { color: 0xd9a441, letter: 'M' },
-  chip_chipmunk: { color: 0xc1662f, letter: 'C' },
-  reggy_armadillo: { color: 0x9aa5b1, letter: 'R' },
-  henry_groundhog: { color: 0x8a6240, letter: 'H' },
+const ANIMAL_COLOR: Record<string, number> = {
+  scamper_monkey: 0xd9a441,
+  chip_chipmunk: 0xc1662f,
+  reggy_armadillo: 0x9aa5b1,
+  henry_groundhog: 0x8a6240,
+  rory_rooster: 0xd84315,
+  tortuga_tortoise: 0x6b8e23,
 };
 
 const MONO = { fontFamily: 'monospace' } as const;
@@ -27,6 +31,7 @@ const MONO = { fontFamily: 'monospace' } as const;
  */
 export class BattleScene extends Phaser.Scene {
   private battle!: Battle;
+  private run!: Run;
 
   private animalViews = new Map<number, Phaser.GameObjects.Container>();
   private alienViews = new Map<number, Phaser.GameObjects.Container>();
@@ -67,8 +72,18 @@ export class BattleScene extends Phaser.Scene {
     this.keyViews.clear();
     this.handViews.clear();
 
-    const seed = Math.floor(Math.random() * 0xffffffff);
-    this.battle = new Battle(TUTORIAL_ENCOUNTER, deckToList(STARTER_DECK), seed);
+    let run = this.game.registry.get('run') as Run | undefined;
+    if (!run || run.status !== 'playing') {
+      run = new Run(
+        ZONE_1.encounters,
+        deckToList(STARTER_DECK),
+        Math.floor(Math.random() * 0xffffffff),
+        ZONE_1.draftPool,
+      );
+      this.game.registry.set('run', run);
+    }
+    this.run = run;
+    this.battle = run.createBattle();
 
     this.buildBackground();
     this.buildHUD();
@@ -78,10 +93,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
-    this.input.keyboard?.on('keydown-R', () => this.scene.restart());
+    this.input.keyboard?.on('keydown-R', () => this.newRun());
 
-    if (TUTORIAL_ENCOUNTER.intro) {
-      this.float(TUTORIAL_ENCOUNTER.intro, this.scale.width / 2, 300, 0xffffff, 22, 2200);
+    if (this.run.currentEncounter.intro) {
+      this.float(this.run.currentEncounter.intro, this.scale.width / 2, 300, 0xffffff, 22, 2200);
     }
   }
 
@@ -348,11 +363,18 @@ export class BattleScene extends Phaser.Scene {
           this.flashCircle(p.x, p.y, 0xab47bc, GRID.cell * (ev.radius + 0.5));
           break;
         }
-        case 'won':
-          this.showEnd(true);
+        case 'won': {
+          const needsDraft = this.run.recordWin(this.battle.wallHp);
+          if (needsDraft) {
+            this.scene.start('Draft');
+          } else {
+            this.showRunEnd(true);
+          }
           break;
+        }
         case 'lost':
-          this.showEnd(false);
+          this.run.recordLose();
+          this.showRunEnd(false);
           break;
       }
     }
@@ -379,13 +401,13 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: c, alpha: 0, scale: 1.5, duration: 420, onComplete: () => c.destroy() });
   }
 
-  private showEnd(won: boolean): void {
+  private showRunEnd(won: boolean): void {
     if (this.endOverlay) return;
     const { width, height } = this.scale;
     const c = this.add.container(0, 0).setDepth(200);
-    const bg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.62);
+    const bg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.66);
     const title = this.add
-      .text(width / 2, height / 2 - 50, won ? 'ENCOUNTER CLEARED!' : 'THE GLEEP GOT IN!', {
+      .text(width / 2, height / 2 - 50, won ? 'RUN CLEARED!' : 'THE GLEEP GOT IN!', {
         ...MONO,
         fontSize: '52px',
         color: won ? '#9ccc65' : '#ff5252',
@@ -393,14 +415,15 @@ export class BattleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const sub = this.add
-      .text(width / 2, height / 2 + 24, won ? 'Your deck endures… (runs & drafts arrive in Phase 2)' : 'Your Back Wall fell.', {
-        ...MONO,
-        fontSize: '20px',
-        color: '#ffffff',
-      })
+      .text(
+        width / 2,
+        height / 2 + 24,
+        won ? 'Zone complete — your deck survived the gauntlet.' : 'Your Back Wall fell. The run is over.',
+        { ...MONO, fontSize: '20px', color: '#ffffff' },
+      )
       .setOrigin(0.5);
     const again = this.add
-      .text(width / 2, height / 2 + 78, 'Click to play again  (or press R)', {
+      .text(width / 2, height / 2 + 78, 'Click for a new run  (or press R)', {
         ...MONO,
         fontSize: '22px',
         color: '#ffd700',
@@ -410,8 +433,13 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: again, alpha: 0.35, yoyo: true, repeat: -1, duration: 600 });
     this.endOverlay = c;
     this.time.delayedCall(400, () => {
-      this.input.once('pointerdown', () => this.scene.restart());
+      this.input.once('pointerdown', () => this.newRun());
     });
+  }
+
+  private newRun(): void {
+    this.game.registry.set('run', null);
+    this.scene.restart();
   }
 
   // ------------------------------------------------------------- sync
@@ -446,11 +474,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private makeAnimalView(a: AnimalEntity): Phaser.GameObjects.Container {
-    const style = ANIMAL_STYLE[a.cardId] ?? { color: 0xcccccc, letter: '?' };
+    const color = ANIMAL_COLOR[a.cardId] ?? 0xcccccc;
     const c = this.add.container(0, 0).setDepth(20);
-    const body = this.add.rectangle(0, 0, 74, 74, style.color);
+    const body = this.add.rectangle(0, 0, 74, 74, color);
     const letter = this.add
-      .text(0, -2, style.letter, { ...MONO, fontSize: '32px', color: '#ffffff', fontStyle: 'bold' })
+      .text(0, -2, cardGlyph(a.cardId), { ...MONO, fontSize: '34px', color: '#ffffff' })
       .setOrigin(0.5);
     const tierLabel = this.add
       .text(26, -30, '', { ...MONO, fontSize: '15px', color: '#ffff00', fontStyle: 'bold' })
@@ -511,12 +539,7 @@ export class BattleScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(20);
     const body = this.add.circle(0, 0, 34, 0x7cb342);
     const letter = this.add
-      .text(0, -2, al.alienId === 'tinhead' ? 'T' : 'Z', {
-        ...MONO,
-        fontSize: '26px',
-        color: '#ffffff',
-        fontStyle: 'bold',
-      })
+      .text(0, -2, alienGlyph(al.alienId), { ...MONO, fontSize: '30px', color: '#ffffff' })
       .setOrigin(0.5);
     const shieldBg = this.add.rectangle(0, 40, 64, 5, 0x212121);
     const shieldFill = this.add.rectangle(-32, 40, 64, 5, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
@@ -634,11 +657,7 @@ export class BattleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const icon = this.add
-      .text(0, -12, isSpell ? '✨' : ANIMAL_STYLE[cardId]?.letter ?? '?', {
-        ...MONO,
-        fontSize: '34px',
-        color: isSpell ? '#ffffff' : '#3e2723',
-      })
+      .text(0, -12, cardGlyph(cardId), { ...MONO, fontSize: '36px', color: isSpell ? '#ffffff' : '#3e2723' })
       .setOrigin(0.5);
     const name = this.add
       .text(0, CARD_H / 2 - 18, def.name, {

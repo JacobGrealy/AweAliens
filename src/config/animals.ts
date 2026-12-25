@@ -55,4 +55,28 @@ export const ANIMALS: Record<string, AnimalDef> = {
     almanac:
       'Henry the Groundhog waits underground, then explodes on contact. Give him 12 seconds to arm.',
   },
+  rory_rooster: {
+    id: 'rory_rooster',
+    name: 'Rory',
+    type: 'animal',
+    role: 'shooter',
+    cost: 50,
+    rarity: 'common',
+    hp: 150,
+    damage: 12,
+    fireRate: 2.2,
+    sprite: 'rooster',
+    almanac: 'Rory the Rooster crows up a rapid but light volley down his lane.',
+  },
+  tortuga_tortoise: {
+    id: 'tortuga_tortoise',
+    name: 'Tortuga',
+    type: 'animal',
+    role: 'wall',
+    cost: 100,
+    rarity: 'common',
+    hp: 2600,
+    sprite: 'tortoise',
+    almanac: 'Tortuga the Tortoise is a slow, shellacked wall. Nothing passes without chewing.',
+  },
 };

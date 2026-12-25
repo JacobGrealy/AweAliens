@@ -25,4 +25,14 @@ export const TIERS: Record<string, TierDef[]> = {
     { tier: 2, hpMult: 1.5, dmgMult: 1.5, sprite: 'groundhog_t2' },
     { tier: 3, hpMult: 2, dmgMult: 2.2, sprite: 'groundhog_t3' },
   ],
+  rory_rooster: [
+    { tier: 1, hpMult: 1, dmgMult: 1, sprite: 'rooster' },
+    { tier: 2, hpMult: 1.7, dmgMult: 1.7, fireRateMult: 1.2, sprite: 'rooster_t2' },
+    { tier: 3, hpMult: 2.8, dmgMult: 2.6, fireRateMult: 1.4, ability: 'piercing', sprite: 'rooster_t3' },
+  ],
+  tortuga_tortoise: [
+    { tier: 1, hpMult: 1, dmgMult: 1, sprite: 'tortoise' },
+    { tier: 2, hpMult: 2, dmgMult: 1, sprite: 'tortoise_t2' },
+    { tier: 3, hpMult: 3.6, dmgMult: 1, sprite: 'tortoise_t3' },
+  ],
 };
