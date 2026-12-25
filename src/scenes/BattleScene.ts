@@ -9,8 +9,8 @@ import { ANIMALS } from '../config/animals';
 import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import type { AnimalEntity, AlienEntity } from '../core/types';
 
-const CARD_W = 96;
-const CARD_H = 112;
+const CARD_W = LAYOUT.cardW;
+const CARD_H = LAYOUT.cardH;
 const CARD_GAP = 8;
 
 const MONO = { fontFamily: 'monospace' } as const;
@@ -108,102 +108,107 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------- geometry
+  /** Bottom edge of the lawn (the Back Wall line). Aliens march down toward it. */
+  private lawnBottom(): number {
+    return LAYOUT.lawnY + GRID.cols * LAYOUT.cellH;
+  }
+
+  // Portrait: grid rows map across x (lanes), grid cols map down y (march depth).
   private cellToXY(col: number, row: number): { x: number; y: number } {
     return {
-      x: LAYOUT.gridX + col * GRID.cell + GRID.cell / 2,
-      y: LAYOUT.gridY + row * GRID.cell + GRID.cell / 2,
+      x: LAYOUT.lawnX + row * LAYOUT.cellW + LAYOUT.cellW / 2,
+      y: this.lawnBottom() - (col + 0.5) * LAYOUT.cellH,
     };
   }
 
   private xyToCell(x: number, y: number): { col: number; row: number } | null {
-    const col = Math.floor((x - LAYOUT.gridX) / GRID.cell);
-    const row = Math.floor((y - LAYOUT.gridY) / GRID.cell);
+    const row = Math.floor((x - LAYOUT.lawnX) / LAYOUT.cellW);
+    const col = Math.floor((this.lawnBottom() - y) / LAYOUT.cellH);
     if (col < 0 || col >= GRID.cols || row < 0 || row >= GRID.rows) return null;
     return { col, row };
   }
 
   private alienXY(al: AlienEntity): { x: number; y: number } {
     return {
-      x: LAYOUT.gridX + al.x * GRID.cell,
-      y: LAYOUT.gridY + al.row * GRID.cell + GRID.cell / 2,
+      x: LAYOUT.lawnX + al.row * LAYOUT.cellW + LAYOUT.cellW / 2,
+      y: this.lawnBottom() - (al.x + 0.5) * LAYOUT.cellH,
     };
   }
 
   // ------------------------------------------------------------- build UI
   private buildBackground(): void {
     const g = this.add.graphics().setDepth(0);
-    const { gridX, gridY } = LAYOUT;
-    for (let row = 0; row < GRID.rows; row++) {
-      for (let col = 0; col < GRID.cols; col++) {
+    const { lawnX, lawnY, cellW, cellH } = LAYOUT;
+    const bottom = this.lawnBottom();
+    for (let col = 0; col < GRID.cols; col++) {
+      for (let row = 0; row < GRID.rows; row++) {
         g.fillStyle((col + row) % 2 === 0 ? 0x9ccc65 : 0x8bc34a, 1);
-        g.fillRect(gridX + col * GRID.cell, gridY + row * GRID.cell, GRID.cell, GRID.cell);
+        g.fillRect(lawnX + row * cellW, bottom - (col + 1) * cellH, cellW, cellH);
       }
     }
     g.lineStyle(3, 0x558b2f, 1);
-    g.strokeRect(gridX, gridY, GRID.cols * GRID.cell, GRID.rows * GRID.cell);
+    g.strokeRect(lawnX, lawnY, GRID.rows * cellW, GRID.cols * cellH);
 
-    // Back Wall — a rickety zoo fence on the left edge.
-    const wallX = gridX - 56;
-    const wallCy = gridY + (GRID.rows * GRID.cell) / 2;
-    this.add.rectangle(wallX + 24, wallCy, 48, GRID.rows * GRID.cell, 0x8d6e63).setDepth(90);
+    // Back Wall — a rickety zoo fence across the bottom edge.
+    const wallH = 36;
+    const wallW = GRID.rows * cellW;
+    const cx = this.scale.width / 2;
+    this.add.rectangle(cx, bottom + wallH / 2, wallW, wallH, 0x8d6e63).setDepth(90);
     const wg = this.add.graphics().setDepth(91);
     wg.lineStyle(3, 0x5d4037, 1);
-    for (let i = 0; i <= GRID.rows; i++) {
-      wg.lineBetween(wallX, gridY + i * GRID.cell, wallX + 48, gridY + i * GRID.cell);
+    for (let i = 0; i <= GRID.rows * 2; i++) {
+      const x = lawnX + (i * wallW) / (GRID.rows * 2);
+      wg.lineBetween(x, bottom, x, bottom + wallH);
     }
-    wg.lineBetween(wallX + 24, gridY, wallX + 24, gridY + GRID.rows * GRID.cell);
 
-    // Wall HP bar (vertical, left of the fence).
-    const barH = GRID.rows * GRID.cell - 10;
-    this.add.rectangle(140, wallCy, 16, barH, 0x263238).setDepth(91);
+    // Wall HP bar (horizontal, over the fence).
+    const barW = wallW - 20;
+    this.add.rectangle(cx, bottom + wallH / 2, barW, 18, 0x263238).setDepth(92);
     this.wallHpFill = this.add
-      .rectangle(140, gridY + GRID.rows * GRID.cell - 5, 16, barH, 0x4caf50)
-      .setOrigin(0.5, 1)
-      .setDepth(92);
+      .rectangle(cx - barW / 2, bottom + wallH / 2, barW, 18, 0x4caf50)
+      .setOrigin(0, 0.5)
+      .setDepth(93);
     this.wallHpText = this.add
-      .text(140, gridY - 22, `${WALL.maxHp}`, { ...MONO, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' })
+      .text(cx, bottom + wallH / 2, `${WALL.maxHp}`, { ...MONO, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5)
-      .setDepth(92);
-    this.add.text(140, gridY - 44, 'WALL', { ...MONO, fontSize: '13px', color: '#cfd8dc' })
-      .setOrigin(0.5)
-      .setDepth(92);
+      .setDepth(94);
   }
 
   private buildHUD(): void {
     this.keysText = this.add
-      .text(LAYOUT.hudX, 16, '🔑 0', { ...MONO, fontSize: '30px', color: '#ffd700', fontStyle: 'bold' })
+      .text(LAYOUT.hudX, 14, '🔑 0', { ...MONO, fontSize: '30px', color: '#ffd700', fontStyle: 'bold' })
       .setOrigin(0, 0)
       .setDepth(100);
     this.waveText = this.add
-      .text(this.scale.width - 16, 20, 'Get ready…', { ...MONO, fontSize: '22px', color: '#ffffff' })
+      .text(this.scale.width - 16, 18, 'Get ready…', { ...MONO, fontSize: '20px', color: '#ffffff' })
       .setOrigin(1, 0)
       .setDepth(100);
     this.add
-      .text(this.scale.width / 2, 18, 'click card → click cell · click 2 identical neighbors to merge · click 🔑 to collect', {
+      .text(this.scale.width / 2, 56, 'tap card → tap lane · tap 2 identical neighbors to merge', {
         ...MONO,
-        fontSize: '14px',
+        fontSize: '13px',
         color: '#e0e0e0',
       })
       .setOrigin(0.5, 0)
       .setDepth(100);
 
-    // Draw pacer + deck/discard strip (just below the grid).
-    const stripY = LAYOUT.gridY + GRID.rows * GRID.cell + 20;
-    this.add.text(LAYOUT.gridX, stripY - 2, 'NEXT DRAW', { ...MONO, fontSize: '12px', color: '#eceff1' })
+    // Draw pacer + deck/discard strip (just above the hand).
+    const stripY = LAYOUT.handY - 22;
+    this.add.text(LAYOUT.lawnX, stripY, 'NEXT DRAW', { ...MONO, fontSize: '12px', color: '#eceff1' })
       .setOrigin(0, 0.5)
       .setDepth(100);
-    this.add.rectangle(LAYOUT.gridX + 150, stripY, 240, 14, 0x37474f).setDepth(100);
+    this.add.rectangle(LAYOUT.lawnX + 130, stripY, 150, 12, 0x37474f).setDepth(100);
     this.drawFill = this.add
-      .rectangle(LAYOUT.gridX + 30, stripY, 240, 14, 0x29b6f6)
+      .rectangle(LAYOUT.lawnX + 55, stripY, 150, 12, 0x29b6f6)
       .setOrigin(0, 0.5)
       .setDepth(101);
     this.drawLabel = this.add
-      .text(LAYOUT.gridX + 150, stripY + 20, '', { ...MONO, fontSize: '12px', color: '#b0bec5' })
-      .setOrigin(0.5, 0)
+      .text(LAYOUT.lawnX + 215, stripY, '', { ...MONO, fontSize: '11px', color: '#b0bec5' })
+      .setOrigin(0, 0.5)
       .setDepth(100);
     this.deckText = this.add
-      .text(LAYOUT.gridX + 300, stripY, '', { ...MONO, fontSize: '15px', color: '#ffffff' })
-      .setOrigin(0, 0.5)
+      .text(this.scale.width - 16, stripY, '', { ...MONO, fontSize: '13px', color: '#ffffff' })
+      .setOrigin(1, 0.5)
       .setDepth(100);
   }
 
@@ -282,7 +287,7 @@ export class BattleScene extends Phaser.Scene {
     const ok = this.battle.canPlayAt(this.selectedCardUid, cell.col, cell.row).ok;
     const p = this.cellToXY(cell.col, cell.row);
     this.hoverGfx.fillStyle(ok ? 0x00e676 : 0xff1744, 0.28);
-    this.hoverGfx.fillRect(p.x - GRID.cell / 2, p.y - GRID.cell / 2, GRID.cell, GRID.cell);
+    this.hoverGfx.fillRect(p.x - LAYOUT.cellW / 2, p.y - LAYOUT.cellH / 2, LAYOUT.cellW, LAYOUT.cellH);
   }
 
   private hitHandCard(x: number, y: number): number | null {
@@ -308,7 +313,7 @@ export class BattleScene extends Phaser.Scene {
       const { col, row } = this.selectedAnimal;
       const p = this.cellToXY(col, row);
       this.selGfx.lineStyle(4, 0xffff00, 1);
-      this.selGfx.strokeRect(p.x - GRID.cell / 2 + 3, p.y - GRID.cell / 2 + 3, GRID.cell - 6, GRID.cell - 6);
+      this.selGfx.strokeRect(p.x - LAYOUT.cellW / 2 + 3, p.y - LAYOUT.cellH / 2 + 3, LAYOUT.cellW - 6, LAYOUT.cellH - 6);
       const neighbors = [
         [1, 0],
         [-1, 0],
@@ -319,7 +324,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.battle.canMergeAt(col, row, col + dc, row + dr)) {
           const np = this.cellToXY(col + dc, row + dr);
           this.selGfx.lineStyle(3, 0x00e5ff, 0.95);
-          this.selGfx.strokeRect(np.x - GRID.cell / 2 + 6, np.y - GRID.cell / 2 + 6, GRID.cell - 12, GRID.cell - 12);
+          this.selGfx.strokeRect(np.x - LAYOUT.cellW / 2 + 6, np.y - LAYOUT.cellH / 2 + 6, LAYOUT.cellW - 12, LAYOUT.cellH - 12);
         }
       }
     }
@@ -355,7 +360,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'gas': {
           const p = this.cellToXY(ev.col, ev.row);
-          this.flashCircle(p.x, p.y, 0xab47bc, GRID.cell * (ev.radius + 0.5));
+          this.flashCircle(p.x, p.y, 0xab47bc, LAYOUT.cellW * (ev.radius + 0.5));
           break;
         }
         case 'won': {
@@ -568,7 +573,10 @@ export class BattleScene extends Phaser.Scene {
         view = this.add.circle(0, 0, 7, 0x6d4c41).setDepth(60);
         this.projViews.set(p.id, view);
       }
-      view.setPosition(LAYOUT.gridX + p.x * GRID.cell, LAYOUT.gridY + p.row * GRID.cell + GRID.cell / 2);
+      view.setPosition(
+        LAYOUT.lawnX + p.row * LAYOUT.cellW + LAYOUT.cellW / 2,
+        this.lawnBottom() - (p.x + 0.5) * LAYOUT.cellH,
+      );
     }
     for (const [id, view] of this.projViews) {
       if (!seen.has(id)) {
@@ -593,7 +601,10 @@ export class BattleScene extends Phaser.Scene {
         this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.15, yoyo: true, repeat: -1, duration: 700 });
         this.keyViews.set(k.id, view);
       }
-      view.setPosition(LAYOUT.gridX + k.col * GRID.cell, LAYOUT.gridY + k.row * GRID.cell + GRID.cell / 2);
+      view.setPosition(
+        LAYOUT.lawnX + k.row * LAYOUT.cellW + LAYOUT.cellW / 2,
+        this.lawnBottom() - (k.col + 0.5) * LAYOUT.cellH,
+      );
     }
     for (const [id, view] of this.keyViews) {
       if (!seen.has(id)) {
@@ -606,10 +617,9 @@ export class BattleScene extends Phaser.Scene {
   private syncHand(): void {
     const hand = this.battle.hand.hand;
     const seen = new Set<number>();
-    const n = hand.length;
-    const totalW = n * CARD_W + Math.max(0, n - 1) * CARD_GAP;
+    const perRow = 5; // 2-row grid: max hand 10 = 5 x 2
+    const totalW = perRow * CARD_W + (perRow - 1) * CARD_GAP;
     const startX = (this.scale.width - totalW) / 2 + CARD_W / 2;
-    const y = LAYOUT.handY + CARD_H / 2;
     hand.forEach((card, i) => {
       seen.add(card.uid);
       let view = this.handViews.get(card.uid);
@@ -618,7 +628,9 @@ export class BattleScene extends Phaser.Scene {
         this.handViews.set(card.uid, view);
         this.handContainer.add(view);
       }
-      view.setPosition(startX + i * (CARD_W + CARD_GAP), y);
+      const r = Math.floor(i / perRow);
+      const c = i % perRow;
+      view.setPosition(startX + c * (CARD_W + CARD_GAP), LAYOUT.handY + r * (CARD_H + CARD_GAP) + CARD_H / 2);
       this.updateCardView(view, card.cardId);
     });
     for (const [uid, view] of this.handViews) {
@@ -674,7 +686,7 @@ export class BattleScene extends Phaser.Scene {
     this.waveText.setText(ws === 0 ? `${zone} — get ready…` : `Wave ${ws}/${tw} · ${zone}`);
 
     const frac = Math.max(0, this.battle.wallHp / WALL.maxHp);
-    this.wallHpFill.scaleY = frac;
+    this.wallHpFill.scaleX = frac;
     this.wallHpFill.fillColor = frac > 0.5 ? 0x4caf50 : frac > 0.25 ? 0xffc107 : 0xef5350;
     this.wallHpText.setText(`${this.battle.wallHp}`);
 

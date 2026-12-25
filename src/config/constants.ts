@@ -24,13 +24,16 @@ export const WALL = {
   leakDamage: 12, // damage when an alien reaches the wall
 } as const;
 
-/** Pixel layout on the 1280x720 canvas. */
+/** Pixel layout — PORTRAIT-FIRST: the design canvas is 720x1280 (see main.ts).
+ *  Wide/desktop screens pillarbox the same portrait canvas (secondary). */
 export const LAYOUT = {
-  gridX: 210, // left edge of the grid (Back Wall sits just left of this)
-  gridY: 70, // top edge of the grid
-  handY: 596, // top edge of the hand row
-  cardW: 104,
-  cardH: 116,
+  lawnX: 10, // left edge of the lawn
+  lawnY: 96, // top edge of the lawn (aliens spawn up here, march down)
+  cellW: 140, // width per lane (grid rows map across x)
+  cellH: 98, // height per depth step (grid cols map down y)
+  handY: 1060, // top of the 2-row hand
+  cardW: 132,
+  cardH: 104,
   hudX: 16,
 } as const;
 

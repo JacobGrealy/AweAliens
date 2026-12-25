@@ -5,8 +5,8 @@ import { DraftScene } from './scenes/DraftScene';
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game',
-  width: 1280,
-  height: 720,
+  width: 720,
+  height: 1280,
   backgroundColor: '#87ceeb',
   scene: [BattleScene, DraftScene],
   scale: {

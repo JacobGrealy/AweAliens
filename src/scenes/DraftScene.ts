@@ -46,6 +46,7 @@ export class DraftScene extends Phaser.Scene {
         { ...MONO, fontSize: '18px', color: '#eceff1' },
       )
       .setOrigin(0.5)
+      .setWordWrap({ width: width - 40 })
       .setDepth(1);
     this.add
       .text(width / 2, 140, `Wall ${this.run.wallHp}/${WALL.maxHp} · Deck ${this.run.deck.length} · Seed ${this.run.seed}`, {
@@ -56,19 +57,19 @@ export class DraftScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(1);
 
-    const cw = 150;
-    const ch = 190;
-    const gap = 44;
+    const cw = 200;
+    const ch = 250;
+    const gap = 24;
     const total = choices.length * cw + (choices.length - 1) * gap;
     let x = width / 2 - total / 2 + cw / 2;
     for (const cardId of choices) {
       const card = this.makeChoiceCard(cardId, cw, ch);
-      card.setPosition(x, 290);
+      card.setPosition(x, 430);
       this.add.existing(card);
       x += cw + gap;
     }
 
-    const btn = this.makeButton(width / 2, 452, 340, 48, 'THIN YOUR DECK (remove 1)', () => this.toggleThin());
+    const btn = this.makeButton(width / 2, 700, 340, 48, 'THIN YOUR DECK (remove 1)', () => this.toggleThin());
     this.thinBtnLabel = btn.list[1] as Phaser.GameObjects.Text;
     this.add.existing(btn);
 
@@ -85,12 +86,12 @@ export class DraftScene extends Phaser.Scene {
     const costT = this.add
       .text(-w / 2 + 24, -h / 2 + 24, String(def.cost), { ...MONO, fontSize: '19px', color: '#3e2723', fontStyle: 'bold' })
       .setOrigin(0.5);
-    const icon = this.add.image(0, -26, spriteKey(cardId)).setScale(1.1);
+    const icon = this.add.image(0, -52, spriteKey(cardId)).setScale(1.6);
     const name = this.add
-      .text(0, 34, def.name, { ...MONO, fontSize: '16px', color: isSpell ? '#ffffff' : '#3e2723', fontStyle: 'bold' })
+      .text(0, 62, def.name, { ...MONO, fontSize: '18px', color: isSpell ? '#ffffff' : '#3e2723', fontStyle: 'bold' })
       .setOrigin(0.5);
     const role = this.add
-      .text(0, 60, isSpell ? 'spell' : (def as { role?: string }).role ?? '', {
+      .text(0, 94, isSpell ? 'spell' : (def as { role?: string }).role ?? '', {
         ...MONO,
         fontSize: '13px',
         color: isSpell ? '#e1bee7' : '#77655a',
@@ -118,14 +119,14 @@ export class DraftScene extends Phaser.Scene {
     const cw = 84;
     const ch = 104;
     const gap = 10;
-    const perRow = 10;
+    const perRow = 5;
     this.run.deck.forEach((cardId, i) => {
       const row = Math.floor(i / perRow);
       const col = i % perRow;
       const rowCount = Math.min(perRow, this.run.deck.length - row * perRow);
       const total = rowCount * cw + (rowCount - 1) * gap;
       const x = width / 2 - total / 2 + cw / 2 + col * (cw + gap);
-      const y = 540 + row * (ch + 12);
+      const y = 820 + row * (ch + 12);
       this.thinContainer.add(this.makeThinCard(cardId, x, y));
     });
   }

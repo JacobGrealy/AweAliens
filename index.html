@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, maximum-scale=1" />
     <title>AweAliens</title>
     <style>
       html,
@@ -11,6 +11,9 @@
         padding: 0;
         background: #16162a;
         overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
       }
       #game {
         display: flex;
@@ -18,9 +21,11 @@
         align-items: center;
         width: 100vw;
         height: 100vh;
+        touch-action: none;
       }
       canvas {
         image-rendering: pixelated;
+        touch-action: none;
       }
     </style>
   </head>
