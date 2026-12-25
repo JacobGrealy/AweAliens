@@ -1,0 +1,458 @@
+import { GRID, HAND, KEYS, WALL } from '../config/constants';
+import { ANIMALS } from '../config/animals';
+import { ALIENS } from '../config/aliens';
+import { getCardDef } from '../config/registry';
+import { getTier, canMerge } from './merge';
+import { Grid } from './grid';
+import { RNG } from './rng';
+import { buildDeck, createHandState, drawCard, playFromHand, toDiscard } from './hand';
+import type {
+  AlienEntity,
+  AnimalDef,
+  AnimalEntity,
+  BattleStatus,
+  EncounterDef,
+  GameEvent,
+  HandState,
+  KeyDropEntity,
+  ProjectileEntity,
+  SpellDef,
+  TierDef,
+} from './types';
+
+export interface PlayCheck {
+  ok: boolean;
+  reason?: string;
+}
+
+/**
+ * The headless game. Owns all battle state and advances it with a fixed dt.
+ * Zero Phaser imports — unit-testable and simulatable. The Phaser layer
+ * (BattleScene) renders this state and forwards input; it drains `events`
+ * each frame for juice (particles, floats, sounds).
+ */
+export class Battle {
+  readonly encounter: EncounterDef;
+  readonly rng: RNG;
+  readonly grid = new Grid();
+
+  time = 0;
+  status: BattleStatus = 'playing';
+  keys: number;
+  wallHp: number;
+
+  animals: AnimalEntity[] = [];
+  aliens: AlienEntity[] = [];
+  projectiles: ProjectileEntity[] = [];
+  keyDrops: KeyDropEntity[] = [];
+  hand: HandState;
+  events: GameEvent[] = [];
+
+  private nextId = 1;
+  private waveIndex = 0;
+  private skyDropTimer: number;
+
+  constructor(encounter: EncounterDef, collection: readonly string[], seed: number) {
+    this.encounter = encounter;
+    this.rng = new RNG(seed);
+    this.keys = encounter.startingKeys;
+    this.wallHp = WALL.maxHp;
+    const deck = buildDeck(collection, this.rng);
+    this.hand = createHandState(deck, HAND.startHand);
+    this.hand.drawTimer = HAND.drawInterval; // first draw after a full interval
+    this.skyDropTimer = this.rng.range(
+      encounter.dropInterval[0],
+      encounter.dropInterval[1],
+    );
+  }
+
+  // ---------------------------------------------------------------- tick
+  tick(dt: number): void {
+    if (this.status !== 'playing') return;
+    this.time += dt;
+    this.updateDraw(dt);
+    this.updateSkyDrops(dt);
+    this.updateWaves();
+    this.updateAliens(dt);
+    this.updateAnimals(dt);
+    this.updateProjectiles(dt);
+    this.updateKeyDrops(dt);
+    this.cleanup();
+    this.checkEnd();
+  }
+
+  /** Drain queued events for the renderer (call once per frame). */
+  drainEvents(): GameEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  get wavesSpawned(): number {
+    return this.waveIndex;
+  }
+
+  get totalWaves(): number {
+    return this.encounter.waves.length;
+  }
+
+  // ------------------------------------------------------------- systems
+  private updateDraw(dt: number): void {
+    if (this.hand.hand.length >= HAND.maxHand) return; // paused while hand full
+    this.hand.drawTimer -= dt;
+    if (this.hand.drawTimer <= 0) {
+      const drawn = drawCard(this.hand, this.rng, HAND.maxHand);
+      this.hand.drawTimer = drawn ? HAND.drawInterval : 0; // hold at 0 if nothing to draw
+    }
+  }
+
+  private updateSkyDrops(dt: number): void {
+    this.skyDropTimer -= dt;
+    if (this.skyDropTimer <= 0) {
+      this.spawnKeyDrop();
+      this.skyDropTimer = this.rng.range(
+        this.encounter.dropInterval[0],
+        this.encounter.dropInterval[1],
+      );
+    }
+  }
+
+  private updateWaves(): void {
+    if (this.waveIndex >= this.encounter.waves.length) return;
+    const wave = this.encounter.waves[this.waveIndex];
+    if (this.time < wave.at) return;
+    for (const spawn of wave.spawns) {
+      const lanes = spawn.lanes ?? this.randomLanes(spawn.count);
+      for (let i = 0; i < spawn.count; i++) {
+        this.spawnAlien(spawn.alien, lanes[i % lanes.length]);
+      }
+    }
+    this.waveIndex++;
+  }
+
+  private updateAliens(dt: number): void {
+    for (const alien of this.aliens) {
+      if (alien.stunned > 0) {
+        alien.stunned -= dt;
+        continue;
+      }
+      const def = ALIENS[alien.alienId];
+      const col = Math.floor(alien.x);
+      const target = this.grid.at(col, alien.row);
+
+      if (target && target.hp > 0) {
+        const tdef = ANIMALS[target.cardId];
+        if (tdef.special === 'mine' && target.armed) {
+          this.explodeMine(target);
+          continue; // alien took explosion damage; skip move/eat this tick
+        }
+        // eat
+        alien.eating = target.id;
+        alien.biteTimer -= dt;
+        if (alien.biteTimer <= 0) {
+          this.damageAnimal(target, def.damage);
+          alien.biteTimer = def.biteInterval ?? 0.6;
+        }
+      } else {
+        alien.eating = 0;
+        alien.x -= def.speed * dt;
+        if (alien.x < -0.5) this.leak(alien);
+      }
+    }
+  }
+
+  private updateAnimals(dt: number): void {
+    for (const a of this.animals) {
+      if (a.stunned && a.stunned > 0) {
+        a.stunned -= dt;
+        continue;
+      }
+      const def = ANIMALS[a.cardId];
+      const tier = getTier(a.cardId, a.tier);
+
+      if (def.role === 'producer' && def.produce) {
+        a.produceTimer = (a.produceTimer ?? def.produce.interval) - dt;
+        if (a.produceTimer <= 0) {
+          const amount = Math.round(def.produce.amount * (tier?.produceMult ?? 1));
+          this.keys += amount;
+          this.events.push({ type: 'keyProduced', amount, col: a.col, row: a.row });
+          a.produceTimer = def.produce.interval;
+        }
+      }
+
+      if (def.role === 'shooter' && def.damage) {
+        const hasTarget = this.aliens.some(
+          (al) => al.row === a.row && al.hp > 0 && al.x > a.col,
+        );
+        if (hasTarget) {
+          a.fireTimer = (a.fireTimer ?? 0) - dt;
+          if (a.fireTimer <= 0) {
+            this.spawnProjectile(a, def, tier);
+            const rate = (def.fireRate ?? 1) * (tier?.fireRateMult ?? 1);
+            a.fireTimer = 1 / rate;
+          }
+        } else {
+          a.fireTimer = 0; // ready to fire the moment a target appears
+        }
+      }
+
+      if (def.special === 'mine' && !a.armed) {
+        a.armTimer = (a.armTimer ?? def.armTime ?? 12) - dt;
+        if (a.armTimer <= 0) a.armed = true;
+      }
+    }
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (const p of this.projectiles) {
+      p.x += p.speed * dt;
+      for (const al of this.aliens) {
+        if (al.row === p.row && al.hp > 0 && !p.hit.includes(al.id)) {
+          if (p.x >= al.x - 0.25 && p.x <= al.x + 0.35) {
+            this.damageAlien(al, p.damage);
+            p.hit.push(al.id);
+            if (!p.piercing) {
+              p.dead = true;
+              break;
+            }
+          }
+        }
+      }
+      if (p.x > GRID.cols + 1) p.dead = true;
+    }
+  }
+
+  private updateKeyDrops(dt: number): void {
+    for (const k of this.keyDrops) k.life -= dt;
+    this.keyDrops = this.keyDrops.filter((k) => k.life > 0);
+  }
+
+  private cleanup(): void {
+    this.aliens = this.aliens.filter((a) => a.hp > 0);
+    this.projectiles = this.projectiles.filter((p) => !p.dead);
+  }
+
+  private checkEnd(): void {
+    if (this.status !== 'playing') return;
+    if (this.wallHp <= 0) {
+      this.status = 'lost';
+      this.events.push({ type: 'lost' });
+      return;
+    }
+    const allWavesSpawned = this.waveIndex >= this.encounter.waves.length;
+    if (allWavesSpawned && this.aliens.length === 0) {
+      this.status = 'won';
+      this.events.push({ type: 'won' });
+    }
+  }
+
+  // ------------------------------------------------------------- actions
+  private spawnAlien(alienId: string, row: number): void {
+    const def = ALIENS[alienId];
+    this.aliens.push({
+      id: this.nextId++,
+      alienId,
+      x: GRID.cols + 0.5,
+      row,
+      hp: def.hp,
+      maxHp: def.hp,
+      shield: def.shield ?? 0,
+      maxShield: def.shield ?? 0,
+      biteTimer: 0,
+      eating: 0,
+      stunned: 0,
+    });
+  }
+
+  private randomLanes(count: number): number[] {
+    const lanes: number[] = [];
+    for (let i = 0; i < count; i++) lanes.push(this.rng.int(0, GRID.rows - 1));
+    return lanes;
+  }
+
+  private spawnKeyDrop(): void {
+    this.keyDrops.push({
+      id: this.nextId++,
+      col: this.rng.int(0, GRID.cols - 1) + 0.5, // snapped to a cell center
+      row: this.rng.int(0, GRID.rows - 1),
+      amount: KEYS.skyDropAmount,
+      life: KEYS.skyDropLife,
+    });
+  }
+
+  private spawnProjectile(
+    a: AnimalEntity,
+    def: AnimalDef,
+    tier: TierDef | undefined,
+  ): void {
+    this.projectiles.push({
+      id: this.nextId++,
+      x: a.col + 0.6,
+      row: a.row,
+      damage: (def.damage ?? 20) * (tier?.dmgMult ?? 1),
+      speed: 7,
+      piercing: tier?.ability === 'piercing',
+      hit: [],
+      dead: false,
+    });
+  }
+
+  private explodeMine(mine: AnimalEntity): void {
+    const def = ANIMALS[mine.cardId];
+    const tier = getTier(mine.cardId, mine.tier);
+    const dmg = (def.explosionDamage ?? 900) * (tier?.dmgMult ?? 1);
+    this.events.push({ type: 'explosion', col: mine.col, row: mine.row });
+    for (const al of this.aliens) {
+      if (al.row === mine.row && Math.abs(al.x - (mine.col + 0.5)) <= 1.5) {
+        this.damageAlien(al, dmg);
+      }
+    }
+    this.removeAnimal(mine);
+  }
+
+  private damageAlien(alien: AlienEntity, dmg: number): void {
+    if (alien.hp <= 0) return;
+    if (alien.shield > 0) {
+      const absorbed = Math.min(alien.shield, dmg);
+      alien.shield -= absorbed;
+      dmg -= absorbed;
+    }
+    if (dmg > 0) alien.hp -= dmg;
+    if (alien.hp <= 0) {
+      alien.hp = 0;
+      this.events.push({ type: 'alienDied', alienId: alien.alienId, row: alien.row });
+    }
+  }
+
+  private damageAnimal(animal: AnimalEntity, dmg: number): void {
+    if (animal.hp <= 0) return;
+    animal.hp -= dmg;
+    if (animal.hp <= 0) {
+      animal.hp = 0;
+      this.events.push({ type: 'animalDied', col: animal.col, row: animal.row });
+      this.removeAnimal(animal);
+    }
+  }
+
+  private removeAnimal(animal: AnimalEntity): void {
+    this.grid.remove(animal.col, animal.row);
+    const idx = this.animals.indexOf(animal);
+    if (idx !== -1) this.animals.splice(idx, 1);
+  }
+
+  private leak(alien: AlienEntity): void {
+    this.wallHp = Math.max(0, this.wallHp - WALL.leakDamage);
+    this.events.push({ type: 'leak', row: alien.row });
+    alien.hp = 0; // cleanup removes it
+  }
+
+  // ------------------------------------------------------- input / queries
+  getAnimalAt(col: number, row: number): AnimalEntity | null {
+    return this.grid.at(col, row);
+  }
+
+  canPlayAt(uid: number, col: number, row: number): PlayCheck {
+    const card = this.hand.hand.find((c) => c.uid === uid);
+    if (!card) return { ok: false, reason: 'Card not in hand' };
+    const def = getCardDef(card.cardId);
+    if (!def) return { ok: false, reason: 'Unknown card' };
+    if (this.keys < def.cost) return { ok: false, reason: 'Not enough Keys' };
+    if (!this.grid.inBounds(col, row)) return { ok: false, reason: 'Off the grid' };
+    if (def.type === 'animal' && !this.grid.isEmpty(col, row)) {
+      return { ok: false, reason: 'Cell occupied' };
+    }
+    return { ok: true };
+  }
+
+  /** Play a card from hand onto (col,row). Spends Keys; animal→board, spell→effect. */
+  playAt(uid: number, col: number, row: number): boolean {
+    if (!this.canPlayAt(uid, col, row).ok) return false;
+    const card = this.hand.hand.find((c) => c.uid === uid)!;
+    const def = getCardDef(card.cardId)!;
+    this.keys -= def.cost;
+    playFromHand(this.hand, uid);
+    this.events.push({ type: 'cardPlayed', cardId: card.cardId });
+    if (def.type === 'animal') this.placeAnimal(card.cardId, col, row);
+    else this.castSpell(def, col, row);
+    toDiscard(this.hand, card);
+    return true;
+  }
+
+  private placeAnimal(cardId: string, col: number, row: number): void {
+    const def = ANIMALS[cardId];
+    const animal: AnimalEntity = {
+      id: this.nextId++,
+      cardId,
+      tier: 1,
+      col,
+      row,
+      hp: def.hp,
+      maxHp: def.hp,
+      produceTimer: def.produce ? def.produce.interval : undefined,
+      fireTimer: 0,
+      armTimer: def.special === 'mine' ? def.armTime : undefined,
+      armed: false,
+      stunned: 0,
+    };
+    this.grid.place(animal);
+    this.animals.push(animal);
+    this.events.push({ type: 'animalPlaced', col, row, cardId });
+  }
+
+  private castSpell(def: SpellDef, col: number, row: number): void {
+    if (def.effect === 'gas') {
+      const r = def.radius ?? 1;
+      const dmg = def.value ?? 900;
+      const stun = def.stun ?? 3;
+      this.events.push({ type: 'gas', col, row, radius: r });
+      for (const al of this.aliens) {
+        const ac = Math.floor(al.x);
+        if (Math.abs(ac - col) <= r && Math.abs(al.row - row) <= r) {
+          this.damageAlien(al, dmg);
+          if (al.hp > 0) al.stunned = stun;
+        }
+      }
+    }
+    // 'draw' / 'repair' spell effects arrive with the draft phase (Phase 2).
+  }
+
+  canMergeAt(fromCol: number, fromRow: number, toCol: number, toRow: number): boolean {
+    const a = this.grid.at(fromCol, fromRow);
+    const b = this.grid.at(toCol, toRow);
+    return !!a && !!b && canMerge(a, b);
+  }
+
+  /** Fuse `from` into adjacent identical `to`; the result lands on `to`'s cell. */
+  mergeAt(fromCol: number, fromRow: number, toCol: number, toRow: number): boolean {
+    if (!this.canMergeAt(fromCol, fromRow, toCol, toRow)) return false;
+    const a = this.grid.at(fromCol, fromRow)!;
+    const b = this.grid.at(toCol, toRow)!;
+    this.removeAnimal(a);
+    b.tier += 1;
+    const def = ANIMALS[b.cardId];
+    const tier = getTier(b.cardId, b.tier);
+    b.maxHp = Math.round(def.hp * (tier?.hpMult ?? 1));
+    b.hp = b.maxHp; // merging fully heals the evolved form
+    this.events.push({
+      type: 'merged',
+      col: toCol,
+      row: toRow,
+      tier: b.tier,
+      cardId: b.cardId,
+    });
+    return true;
+  }
+
+  /** Collect a sky Key drop sitting in (col,row). Returns true if one was there. */
+  tryCollectKeyAt(col: number, row: number): boolean {
+    const idx = this.keyDrops.findIndex(
+      (k) => Math.floor(k.col) === col && k.row === row,
+    );
+    if (idx === -1) return false;
+    const k = this.keyDrops[idx];
+    this.keys += k.amount;
+    this.events.push({ type: 'keyCollected', amount: k.amount });
+    this.keyDrops.splice(idx, 1);
+    return true;
+  }
+}

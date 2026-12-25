@@ -1,0 +1,689 @@
+import Phaser from 'phaser';
+import { Battle } from '../core/battle';
+import { GRID, HAND, WALL, LAYOUT } from '../config/constants';
+import { TUTORIAL_ENCOUNTER } from '../config/encounters';
+import { STARTER_DECK, deckToList } from '../config/deck';
+import { getCardDef } from '../config/registry';
+import { ANIMALS } from '../config/animals';
+import type { AnimalEntity, AlienEntity } from '../core/types';
+
+const CARD_W = 96;
+const CARD_H = 112;
+const CARD_GAP = 8;
+
+const ANIMAL_STYLE: Record<string, { color: number; letter: string }> = {
+  scamper_monkey: { color: 0xd9a441, letter: 'M' },
+  chip_chipmunk: { color: 0xc1662f, letter: 'C' },
+  reggy_armadillo: { color: 0x9aa5b1, letter: 'R' },
+  henry_groundhog: { color: 0x8a6240, letter: 'H' },
+};
+
+const MONO = { fontFamily: 'monospace' } as const;
+
+/**
+ * BattleScene — renders the headless `Battle` and forwards input.
+ * Phase 1 controls: click a card then click a cell to play it; click two
+ * identical adjacent animals to merge; click a sky Key to collect it.
+ */
+export class BattleScene extends Phaser.Scene {
+  private battle!: Battle;
+
+  private animalViews = new Map<number, Phaser.GameObjects.Container>();
+  private alienViews = new Map<number, Phaser.GameObjects.Container>();
+  private projViews = new Map<number, Phaser.GameObjects.Arc>();
+  private keyViews = new Map<number, Phaser.GameObjects.Container>();
+  private handViews = new Map<number, Phaser.GameObjects.Container>();
+
+  private selectedCardUid: number | null = null;
+  private selectedAnimal: { col: number; row: number } | null = null;
+
+  private keysText!: Phaser.GameObjects.Text;
+  private waveText!: Phaser.GameObjects.Text;
+  private wallHpFill!: Phaser.GameObjects.Rectangle;
+  private wallHpText!: Phaser.GameObjects.Text;
+  private drawFill!: Phaser.GameObjects.Rectangle;
+  private drawLabel!: Phaser.GameObjects.Text;
+  private deckText!: Phaser.GameObjects.Text;
+  private handContainer!: Phaser.GameObjects.Container;
+  private hoverGfx!: Phaser.GameObjects.Graphics;
+  private selGfx!: Phaser.GameObjects.Graphics;
+
+  private endOverlay: Phaser.GameObjects.Container | null = null;
+  private acc = 0;
+  private readonly STEP = 1 / 60;
+
+  constructor() {
+    super('Battle');
+  }
+
+  create(): void {
+    this.acc = 0;
+    this.selectedCardUid = null;
+    this.selectedAnimal = null;
+    this.endOverlay = null;
+    this.animalViews.clear();
+    this.alienViews.clear();
+    this.projViews.clear();
+    this.keyViews.clear();
+    this.handViews.clear();
+
+    const seed = Math.floor(Math.random() * 0xffffffff);
+    this.battle = new Battle(TUTORIAL_ENCOUNTER, deckToList(STARTER_DECK), seed);
+
+    this.buildBackground();
+    this.buildHUD();
+    this.hoverGfx = this.add.graphics().setDepth(5);
+    this.selGfx = this.add.graphics().setDepth(6);
+    this.handContainer = this.add.container(0, 0).setDepth(110);
+
+    this.input.on('pointerdown', this.onPointerDown, this);
+    this.input.on('pointermove', this.onPointerMove, this);
+    this.input.keyboard?.on('keydown-R', () => this.scene.restart());
+
+    if (TUTORIAL_ENCOUNTER.intro) {
+      this.float(TUTORIAL_ENCOUNTER.intro, this.scale.width / 2, 300, 0xffffff, 22, 2200);
+    }
+  }
+
+  update(_time: number, delta: number): void {
+    if (this.battle.status === 'playing') {
+      this.acc += Math.min(delta / 1000, 0.25);
+      while (this.acc >= this.STEP) {
+        this.battle.tick(this.STEP);
+        this.acc -= this.STEP;
+      }
+      this.drainEffects();
+    }
+    this.syncAll();
+  }
+
+  // ------------------------------------------------------------- geometry
+  private cellToXY(col: number, row: number): { x: number; y: number } {
+    return {
+      x: LAYOUT.gridX + col * GRID.cell + GRID.cell / 2,
+      y: LAYOUT.gridY + row * GRID.cell + GRID.cell / 2,
+    };
+  }
+
+  private xyToCell(x: number, y: number): { col: number; row: number } | null {
+    const col = Math.floor((x - LAYOUT.gridX) / GRID.cell);
+    const row = Math.floor((y - LAYOUT.gridY) / GRID.cell);
+    if (col < 0 || col >= GRID.cols || row < 0 || row >= GRID.rows) return null;
+    return { col, row };
+  }
+
+  private alienXY(al: AlienEntity): { x: number; y: number } {
+    return {
+      x: LAYOUT.gridX + al.x * GRID.cell,
+      y: LAYOUT.gridY + al.row * GRID.cell + GRID.cell / 2,
+    };
+  }
+
+  // ------------------------------------------------------------- build UI
+  private buildBackground(): void {
+    const g = this.add.graphics().setDepth(0);
+    const { gridX, gridY } = LAYOUT;
+    for (let row = 0; row < GRID.rows; row++) {
+      for (let col = 0; col < GRID.cols; col++) {
+        g.fillStyle((col + row) % 2 === 0 ? 0x9ccc65 : 0x8bc34a, 1);
+        g.fillRect(gridX + col * GRID.cell, gridY + row * GRID.cell, GRID.cell, GRID.cell);
+      }
+    }
+    g.lineStyle(3, 0x558b2f, 1);
+    g.strokeRect(gridX, gridY, GRID.cols * GRID.cell, GRID.rows * GRID.cell);
+
+    // Back Wall — a rickety zoo fence on the left edge.
+    const wallX = gridX - 56;
+    const wallCy = gridY + (GRID.rows * GRID.cell) / 2;
+    this.add.rectangle(wallX + 24, wallCy, 48, GRID.rows * GRID.cell, 0x8d6e63).setDepth(90);
+    const wg = this.add.graphics().setDepth(91);
+    wg.lineStyle(3, 0x5d4037, 1);
+    for (let i = 0; i <= GRID.rows; i++) {
+      wg.lineBetween(wallX, gridY + i * GRID.cell, wallX + 48, gridY + i * GRID.cell);
+    }
+    wg.lineBetween(wallX + 24, gridY, wallX + 24, gridY + GRID.rows * GRID.cell);
+
+    // Wall HP bar (vertical, left of the fence).
+    const barH = GRID.rows * GRID.cell - 10;
+    this.add.rectangle(140, wallCy, 16, barH, 0x263238).setDepth(91);
+    this.wallHpFill = this.add
+      .rectangle(140, gridY + GRID.rows * GRID.cell - 5, 16, barH, 0x4caf50)
+      .setOrigin(0.5, 1)
+      .setDepth(92);
+    this.wallHpText = this.add
+      .text(140, gridY - 22, `${WALL.maxHp}`, { ...MONO, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(92);
+    this.add.text(140, gridY - 44, 'WALL', { ...MONO, fontSize: '13px', color: '#cfd8dc' })
+      .setOrigin(0.5)
+      .setDepth(92);
+  }
+
+  private buildHUD(): void {
+    this.keysText = this.add
+      .text(LAYOUT.hudX, 16, '🔑 0', { ...MONO, fontSize: '30px', color: '#ffd700', fontStyle: 'bold' })
+      .setOrigin(0, 0)
+      .setDepth(100);
+    this.waveText = this.add
+      .text(this.scale.width - 16, 20, 'Get ready…', { ...MONO, fontSize: '22px', color: '#ffffff' })
+      .setOrigin(1, 0)
+      .setDepth(100);
+    this.add
+      .text(this.scale.width / 2, 18, 'click card → click cell · click 2 identical neighbors to merge · click 🔑 to collect', {
+        ...MONO,
+        fontSize: '14px',
+        color: '#e0e0e0',
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(100);
+
+    // Draw pacer + deck/discard strip (just below the grid).
+    const stripY = LAYOUT.gridY + GRID.rows * GRID.cell + 20;
+    this.add.text(LAYOUT.gridX, stripY - 2, 'NEXT DRAW', { ...MONO, fontSize: '12px', color: '#eceff1' })
+      .setOrigin(0, 0.5)
+      .setDepth(100);
+    this.add.rectangle(LAYOUT.gridX + 150, stripY, 240, 14, 0x37474f).setDepth(100);
+    this.drawFill = this.add
+      .rectangle(LAYOUT.gridX + 30, stripY, 240, 14, 0x29b6f6)
+      .setOrigin(0, 0.5)
+      .setDepth(101);
+    this.drawLabel = this.add
+      .text(LAYOUT.gridX + 150, stripY + 20, '', { ...MONO, fontSize: '12px', color: '#b0bec5' })
+      .setOrigin(0.5, 0)
+      .setDepth(100);
+    this.deckText = this.add
+      .text(LAYOUT.gridX + 300, stripY, '', { ...MONO, fontSize: '15px', color: '#ffffff' })
+      .setOrigin(0, 0.5)
+      .setDepth(100);
+  }
+
+  // ------------------------------------------------------------- input
+  private onPointerDown(pointer: Phaser.Input.Pointer): void {
+    if (this.endOverlay || this.battle.status !== 'playing') return;
+    const { x, y } = pointer;
+
+    const hit = this.hitHandCard(x, y);
+    if (hit !== null) {
+      this.selectedAnimal = null;
+      this.selectedCardUid = hit;
+      this.updateSelectionVisuals();
+      return;
+    }
+
+    const cell = this.xyToCell(x, y);
+    if (cell) {
+      this.handleCellClick(cell.col, cell.row);
+      return;
+    }
+
+    this.selectedCardUid = null;
+    this.selectedAnimal = null;
+    this.updateSelectionVisuals();
+  }
+
+  private handleCellClick(col: number, row: number): void {
+    if (this.selectedCardUid !== null) {
+      const uid = this.selectedCardUid;
+      const check = this.battle.canPlayAt(uid, col, row);
+      if (check.ok) {
+        this.battle.playAt(uid, col, row);
+        this.selectedCardUid = null;
+      } else {
+        const p = this.cellToXY(col, row);
+        this.float(check.reason ?? 'Invalid', p.x, p.y - 30, 0xff5252, 16);
+      }
+      this.updateSelectionVisuals();
+      return;
+    }
+
+    if (this.battle.tryCollectKeyAt(col, row)) {
+      this.updateSelectionVisuals();
+      return;
+    }
+
+    const animal = this.battle.getAnimalAt(col, row);
+    if (animal) {
+      const s = this.selectedAnimal;
+      if (s) {
+        if (this.battle.canMergeAt(s.col, s.row, col, row)) {
+          this.battle.mergeAt(s.col, s.row, col, row);
+          this.selectedAnimal = null;
+        } else if (this.battle.canMergeAt(col, row, s.col, s.row)) {
+          this.battle.mergeAt(col, row, s.col, s.row);
+          this.selectedAnimal = null;
+        } else {
+          this.selectedAnimal = { col, row };
+        }
+      } else {
+        this.selectedAnimal = { col, row };
+      }
+    } else {
+      this.selectedAnimal = null;
+    }
+    this.updateSelectionVisuals();
+  }
+
+  private onPointerMove(pointer: Phaser.Input.Pointer): void {
+    this.hoverGfx.clear();
+    if (this.endOverlay || this.battle.status !== 'playing') return;
+    if (this.selectedCardUid === null) return;
+    const cell = this.xyToCell(pointer.x, pointer.y);
+    if (!cell) return;
+    const ok = this.battle.canPlayAt(this.selectedCardUid, cell.col, cell.row).ok;
+    const p = this.cellToXY(cell.col, cell.row);
+    this.hoverGfx.fillStyle(ok ? 0x00e676 : 0xff1744, 0.28);
+    this.hoverGfx.fillRect(p.x - GRID.cell / 2, p.y - GRID.cell / 2, GRID.cell, GRID.cell);
+  }
+
+  private hitHandCard(x: number, y: number): number | null {
+    for (const [uid, view] of this.handViews) {
+      if (Math.abs(x - view.x) <= CARD_W / 2 + 4 && Math.abs(y - view.y) <= CARD_H / 2 + 6) {
+        return uid;
+      }
+    }
+    return null;
+  }
+
+  private updateSelectionVisuals(): void {
+    this.hoverGfx.clear();
+    for (const [uid, view] of this.handViews) {
+      const selected = uid === this.selectedCardUid;
+      view.setScale(selected ? 1.12 : 1);
+      const border = view.getData('border') as Phaser.GameObjects.Rectangle | undefined;
+      if (border) border.setVisible(selected);
+    }
+
+    this.selGfx.clear();
+    if (this.selectedAnimal) {
+      const { col, row } = this.selectedAnimal;
+      const p = this.cellToXY(col, row);
+      this.selGfx.lineStyle(4, 0xffff00, 1);
+      this.selGfx.strokeRect(p.x - GRID.cell / 2 + 3, p.y - GRID.cell / 2 + 3, GRID.cell - 6, GRID.cell - 6);
+      const neighbors = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ];
+      for (const [dc, dr] of neighbors) {
+        if (this.battle.canMergeAt(col, row, col + dc, row + dr)) {
+          const np = this.cellToXY(col + dc, row + dr);
+          this.selGfx.lineStyle(3, 0x00e5ff, 0.95);
+          this.selGfx.strokeRect(np.x - GRID.cell / 2 + 6, np.y - GRID.cell / 2 + 6, GRID.cell - 12, GRID.cell - 12);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- effects
+  private drainEffects(): void {
+    for (const ev of this.battle.drainEvents()) {
+      switch (ev.type) {
+        case 'keyProduced': {
+          const p = this.cellToXY(ev.col, ev.row);
+          this.float(`+${ev.amount}`, p.x, p.y - 44, 0xffd700, 18);
+          break;
+        }
+        case 'keyCollected':
+          this.float(`+${ev.amount}`, 96, 44, 0xffd700, 18);
+          break;
+        case 'leak': {
+          this.cameras.main.shake(160, 0.012);
+          const p = this.cellToXY(0, ev.row);
+          this.float('LEAK!', p.x - 40, p.y, 0xff5252, 22);
+          break;
+        }
+        case 'merged': {
+          const p = this.cellToXY(ev.col, ev.row);
+          this.float(`T${ev.tier}!`, p.x, p.y - 40, 0xffff66, 24);
+          break;
+        }
+        case 'explosion': {
+          const p = this.cellToXY(ev.col, ev.row);
+          this.flashCircle(p.x, p.y, 0xff9800, 56);
+          break;
+        }
+        case 'gas': {
+          const p = this.cellToXY(ev.col, ev.row);
+          this.flashCircle(p.x, p.y, 0xab47bc, GRID.cell * (ev.radius + 0.5));
+          break;
+        }
+        case 'won':
+          this.showEnd(true);
+          break;
+        case 'lost':
+          this.showEnd(false);
+          break;
+      }
+    }
+  }
+
+  private float(text: string, x: number, y: number, color = 0xffffff, size = 18, life = 900): void {
+    const hex = `#${color.toString(16).padStart(6, '0')}`;
+    const t = this.add
+      .text(x, y, text, { ...MONO, fontSize: `${size}px`, color: hex, fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(150);
+    this.tweens.add({
+      targets: t,
+      y: y - 46,
+      alpha: 0,
+      duration: life,
+      ease: 'Cubic.easeOut',
+      onComplete: () => t.destroy(),
+    });
+  }
+
+  private flashCircle(x: number, y: number, color: number, radius: number): void {
+    const c = this.add.circle(x, y, radius, color, 0.5).setDepth(80);
+    this.tweens.add({ targets: c, alpha: 0, scale: 1.5, duration: 420, onComplete: () => c.destroy() });
+  }
+
+  private showEnd(won: boolean): void {
+    if (this.endOverlay) return;
+    const { width, height } = this.scale;
+    const c = this.add.container(0, 0).setDepth(200);
+    const bg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.62);
+    const title = this.add
+      .text(width / 2, height / 2 - 50, won ? 'ENCOUNTER CLEARED!' : 'THE GLEEP GOT IN!', {
+        ...MONO,
+        fontSize: '52px',
+        color: won ? '#9ccc65' : '#ff5252',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+    const sub = this.add
+      .text(width / 2, height / 2 + 24, won ? 'Your deck endures… (runs & drafts arrive in Phase 2)' : 'Your Back Wall fell.', {
+        ...MONO,
+        fontSize: '20px',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5);
+    const again = this.add
+      .text(width / 2, height / 2 + 78, 'Click to play again  (or press R)', {
+        ...MONO,
+        fontSize: '22px',
+        color: '#ffd700',
+      })
+      .setOrigin(0.5);
+    c.add([bg, title, sub, again]);
+    this.tweens.add({ targets: again, alpha: 0.35, yoyo: true, repeat: -1, duration: 600 });
+    this.endOverlay = c;
+    this.time.delayedCall(400, () => {
+      this.input.once('pointerdown', () => this.scene.restart());
+    });
+  }
+
+  // ------------------------------------------------------------- sync
+  private syncAll(): void {
+    this.syncAnimals();
+    this.syncAliens();
+    this.syncProjectiles();
+    this.syncKeyDrops();
+    this.syncHand();
+    this.updateHUD();
+  }
+
+  private syncAnimals(): void {
+    const seen = new Set<number>();
+    for (const a of this.battle.animals) {
+      seen.add(a.id);
+      let view = this.animalViews.get(a.id);
+      if (!view) {
+        view = this.makeAnimalView(a);
+        this.animalViews.set(a.id, view);
+      }
+      const p = this.cellToXY(a.col, a.row);
+      view.setPosition(p.x, p.y);
+      this.updateAnimalView(view, a);
+    }
+    for (const [id, view] of this.animalViews) {
+      if (!seen.has(id)) {
+        view.destroy();
+        this.animalViews.delete(id);
+      }
+    }
+  }
+
+  private makeAnimalView(a: AnimalEntity): Phaser.GameObjects.Container {
+    const style = ANIMAL_STYLE[a.cardId] ?? { color: 0xcccccc, letter: '?' };
+    const c = this.add.container(0, 0).setDepth(20);
+    const body = this.add.rectangle(0, 0, 74, 74, style.color);
+    const letter = this.add
+      .text(0, -2, style.letter, { ...MONO, fontSize: '32px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5);
+    const tierLabel = this.add
+      .text(26, -30, '', { ...MONO, fontSize: '15px', color: '#ffff00', fontStyle: 'bold' })
+      .setOrigin(0.5);
+    const hpBg = this.add.rectangle(0, 45, 74, 7, 0x212121);
+    const hpFill = this.add.rectangle(-37, 45, 74, 7, 0x4caf50).setOrigin(0, 0.5);
+    const warn = this.add
+      .text(0, 14, '', { ...MONO, fontSize: '18px', color: '#ff1744', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setVisible(false);
+    c.add([body, letter, tierLabel, hpBg, hpFill, warn]);
+    c.setData('hpFill', hpFill);
+    c.setData('tierLabel', tierLabel);
+    c.setData('warn', warn);
+    return c;
+  }
+
+  private updateAnimalView(view: Phaser.GameObjects.Container, a: AnimalEntity): void {
+    const frac = Math.max(0, a.hp / a.maxHp);
+    const hpFill = view.getData('hpFill') as Phaser.GameObjects.Rectangle;
+    hpFill.scaleX = frac;
+    hpFill.fillColor = frac > 0.5 ? 0x4caf50 : frac > 0.25 ? 0xffc107 : 0xef5350;
+    const tierLabel = view.getData('tierLabel') as Phaser.GameObjects.Text;
+    tierLabel.setText(a.tier > 1 ? `T${a.tier}` : '');
+    const warn = view.getData('warn') as Phaser.GameObjects.Text;
+    const def = ANIMALS[a.cardId];
+    if (def?.special === 'mine') {
+      warn.setText(a.armed ? '!' : `${Math.max(0, Math.ceil(a.armTimer ?? 0))}`).setVisible(true);
+    } else if (a.stunned && a.stunned > 0) {
+      warn.setText('zZ').setVisible(true);
+    } else {
+      warn.setVisible(false);
+    }
+  }
+
+  private syncAliens(): void {
+    const seen = new Set<number>();
+    for (const al of this.battle.aliens) {
+      seen.add(al.id);
+      let view = this.alienViews.get(al.id);
+      if (!view) {
+        view = this.makeAlienView(al);
+        this.alienViews.set(al.id, view);
+      }
+      const p = this.alienXY(al);
+      view.setPosition(p.x, p.y);
+      this.updateAlienView(view, al);
+    }
+    for (const [id, view] of this.alienViews) {
+      if (!seen.has(id)) {
+        view.destroy();
+        this.alienViews.delete(id);
+      }
+    }
+  }
+
+  private makeAlienView(al: AlienEntity): Phaser.GameObjects.Container {
+    const c = this.add.container(0, 0).setDepth(20);
+    const body = this.add.circle(0, 0, 34, 0x7cb342);
+    const letter = this.add
+      .text(0, -2, al.alienId === 'tinhead' ? 'T' : 'Z', {
+        ...MONO,
+        fontSize: '26px',
+        color: '#ffffff',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+    const shieldBg = this.add.rectangle(0, 40, 64, 5, 0x212121);
+    const shieldFill = this.add.rectangle(-32, 40, 64, 5, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
+    const hpBg = this.add.rectangle(0, 47, 64, 6, 0x212121);
+    const hpFill = this.add.rectangle(-32, 47, 64, 6, 0xef5350).setOrigin(0, 0.5);
+    const stun = this.add.text(0, -42, '💫', { fontSize: '18px' }).setOrigin(0.5).setVisible(false);
+    c.add([body, letter, shieldBg, shieldFill, hpBg, hpFill, stun]);
+    c.setData('body', body);
+    c.setData('hpFill', hpFill);
+    c.setData('shieldFill', shieldFill);
+    c.setData('stun', stun);
+    return c;
+  }
+
+  private updateAlienView(view: Phaser.GameObjects.Container, al: AlienEntity): void {
+    const hpFill = view.getData('hpFill') as Phaser.GameObjects.Rectangle;
+    hpFill.scaleX = Math.max(0, al.hp / al.maxHp);
+    const shieldFill = view.getData('shieldFill') as Phaser.GameObjects.Rectangle;
+    if (al.maxShield > 0) {
+      shieldFill.setVisible(true);
+      shieldFill.scaleX = Math.max(0, al.shield / al.maxShield);
+    } else {
+      shieldFill.setVisible(false);
+    }
+    const stun = view.getData('stun') as Phaser.GameObjects.Text;
+    stun.setVisible(al.stunned > 0);
+    const body = view.getData('body') as Phaser.GameObjects.Arc;
+    body.fillColor = al.stunned > 0 ? 0x9e9e9e : 0x7cb342;
+  }
+
+  private syncProjectiles(): void {
+    const seen = new Set<number>();
+    for (const p of this.battle.projectiles) {
+      seen.add(p.id);
+      let view = this.projViews.get(p.id);
+      if (!view) {
+        view = this.add.circle(0, 0, 7, 0x6d4c41).setDepth(60);
+        this.projViews.set(p.id, view);
+      }
+      view.setPosition(LAYOUT.gridX + p.x * GRID.cell, LAYOUT.gridY + p.row * GRID.cell + GRID.cell / 2);
+    }
+    for (const [id, view] of this.projViews) {
+      if (!seen.has(id)) {
+        view.destroy();
+        this.projViews.delete(id);
+      }
+    }
+  }
+
+  private syncKeyDrops(): void {
+    const seen = new Set<number>();
+    for (const k of this.battle.keyDrops) {
+      seen.add(k.id);
+      let view = this.keyViews.get(k.id);
+      if (!view) {
+        view = this.add.container(0, 0).setDepth(75);
+        const glow = this.add.circle(0, 0, 20, 0xffd700, 0.35);
+        const key = this.add.circle(0, 0, 13, 0xffd700);
+        const stem = this.add.rectangle(0, 16, 5, 16, 0xffd700);
+        const tooth = this.add.rectangle(5, 20, 8, 4, 0xffd700);
+        view.add([glow, key, stem, tooth]);
+        this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.15, yoyo: true, repeat: -1, duration: 700 });
+        this.keyViews.set(k.id, view);
+      }
+      view.setPosition(LAYOUT.gridX + k.col * GRID.cell, LAYOUT.gridY + k.row * GRID.cell + GRID.cell / 2);
+    }
+    for (const [id, view] of this.keyViews) {
+      if (!seen.has(id)) {
+        view.destroy();
+        this.keyViews.delete(id);
+      }
+    }
+  }
+
+  private syncHand(): void {
+    const hand = this.battle.hand.hand;
+    const seen = new Set<number>();
+    const n = hand.length;
+    const totalW = n * CARD_W + Math.max(0, n - 1) * CARD_GAP;
+    const startX = (this.scale.width - totalW) / 2 + CARD_W / 2;
+    const y = LAYOUT.handY + CARD_H / 2;
+    hand.forEach((card, i) => {
+      seen.add(card.uid);
+      let view = this.handViews.get(card.uid);
+      if (!view) {
+        view = this.makeCardView(card.cardId);
+        this.handViews.set(card.uid, view);
+        this.handContainer.add(view);
+      }
+      view.setPosition(startX + i * (CARD_W + CARD_GAP), y);
+      this.updateCardView(view, card.cardId);
+    });
+    for (const [uid, view] of this.handViews) {
+      if (!seen.has(uid)) {
+        view.destroy();
+        this.handViews.delete(uid);
+      }
+    }
+  }
+
+  private makeCardView(cardId: string): Phaser.GameObjects.Container {
+    const def = getCardDef(cardId)!;
+    const isSpell = def.type === 'spell';
+    const c = this.add.container(0, 0);
+    const border = this.add.rectangle(0, 0, CARD_W + 10, CARD_H + 10, 0xffff00).setVisible(false);
+    const frame = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x5d4037);
+    const bg = this.add.rectangle(0, 0, CARD_W - 6, CARD_H - 6, isSpell ? 0x7e57c2 : 0xf5f0e1);
+    const costBg = this.add.circle(-CARD_W / 2 + 16, -CARD_H / 2 + 16, 15, 0xffd700);
+    const costText = this.add
+      .text(-CARD_W / 2 + 16, -CARD_H / 2 + 16, String(def.cost), {
+        ...MONO,
+        fontSize: '16px',
+        color: '#3e2723',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+    const icon = this.add
+      .text(0, -12, isSpell ? '✨' : ANIMAL_STYLE[cardId]?.letter ?? '?', {
+        ...MONO,
+        fontSize: '34px',
+        color: isSpell ? '#ffffff' : '#3e2723',
+      })
+      .setOrigin(0.5);
+    const name = this.add
+      .text(0, CARD_H / 2 - 18, def.name, {
+        ...MONO,
+        fontSize: '11px',
+        color: isSpell ? '#ffffff' : '#3e2723',
+      })
+      .setOrigin(0.5);
+    c.add([border, frame, bg, costBg, costText, icon, name]);
+    c.setData('bg', bg);
+    c.setData('border', border);
+    return c;
+  }
+
+  private updateCardView(view: Phaser.GameObjects.Container, cardId: string): void {
+    const def = getCardDef(cardId)!;
+    const affordable = this.battle.keys >= def.cost;
+    const bg = view.getData('bg') as Phaser.GameObjects.Rectangle;
+    bg.setAlpha(affordable ? 1 : 0.5);
+  }
+
+  private updateHUD(): void {
+    this.keysText.setText(`🔑 ${this.battle.keys}`);
+    const ws = this.battle.wavesSpawned;
+    const tw = this.battle.totalWaves;
+    this.waveText.setText(ws === 0 ? 'Get ready…' : `Wave ${ws}/${tw}`);
+
+    const frac = Math.max(0, this.battle.wallHp / WALL.maxHp);
+    this.wallHpFill.scaleY = frac;
+    this.wallHpFill.fillColor = frac > 0.5 ? 0x4caf50 : frac > 0.25 ? 0xffc107 : 0xef5350;
+    this.wallHpText.setText(`${this.battle.wallHp}`);
+
+    const full = this.battle.hand.hand.length >= HAND.maxHand;
+    if (full) {
+      this.drawFill.scaleX = 1;
+      this.drawFill.fillColor = 0xef5350;
+      this.drawLabel.setText('HAND FULL');
+    } else {
+      const progress = 1 - Math.max(0, this.battle.hand.drawTimer) / HAND.drawInterval;
+      this.drawFill.scaleX = Phaser.Math.Clamp(progress, 0, 1);
+      this.drawFill.fillColor = 0x29b6f6;
+      this.drawLabel.setText('');
+    }
+    this.deckText.setText(
+      `Deck ${this.battle.hand.deck.length} · Discard ${this.battle.hand.discard.length} · Hand ${this.battle.hand.hand.length}/${HAND.maxHand}`,
+    );
+  }
+}
