@@ -8,6 +8,7 @@ import { getCardDef } from '../config/registry';
 import { ANIMALS } from '../config/animals';
 import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import type { AnimalEntity, AlienEntity } from '../core/types';
+import { sfx, unlockAudio } from '../audio/sfx';
 
 const CARD_W = LAYOUT.cardW;
 const CARD_H = LAYOUT.cardH;
@@ -66,6 +67,7 @@ export class BattleScene extends Phaser.Scene {
     this.projViews.clear();
     this.keyViews.clear();
     this.handViews.clear();
+    this.input.on('pointerdown', () => unlockAudio());
 
     let run = this.game.registry.get('run') as Run | undefined;
     if (!run || run.status !== 'playing') {
@@ -557,6 +559,7 @@ export class BattleScene extends Phaser.Scene {
             this.tweens.add({ targets: this.keysText, scale: 1, duration: 160, ease: 'Back.easeOut' });
           });
           this.float(`+${ev.amount}`, 96, 44, 0xffd700, 18);
+          sfx.key();
           break;
         }
         case 'leak': {
@@ -564,6 +567,7 @@ export class BattleScene extends Phaser.Scene {
           const p = this.cellToXY(0, ev.row);
           this.flashCircle(p.x, p.y, 0xff1744, 56);
           this.float('LEAK!', p.x - 40, p.y, 0xff5252, 22);
+          sfx.leak();
           break;
         }
         case 'merged': {
@@ -577,6 +581,7 @@ export class BattleScene extends Phaser.Scene {
             if (v) this.punch(v);
           }
           this.float(`T${ev.tier}!`, p.x, p.y - 40, 0xffff66, 24);
+          sfx.merge();
           break;
         }
         case 'explosion': {
@@ -585,6 +590,7 @@ export class BattleScene extends Phaser.Scene {
           this.ringFlash(p.x, p.y, 0xffcc80, 40);
           this.sparks(p.x, p.y, 0xffb74d, 16);
           this.puff(p.x, p.y, 0x8d6e63, 8, 30);
+          sfx.boom();
           break;
         }
         case 'gas': {
@@ -594,9 +600,21 @@ export class BattleScene extends Phaser.Scene {
             const a = (i / 6) * Math.PI * 2;
             this.puff(p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 20, 0xba68c8, 3, 20);
           }
+          sfx.gas();
           break;
         }
+        case 'cardPlayed':
+          sfx.ui();
+          break;
+        case 'animalPlaced':
+          sfx.place();
+          break;
+        case 'alienDied':
+        case 'animalDied':
+          sfx.pop();
+          break;
         case 'won': {
+          sfx.won();
           const needsDraft = this.run.recordWin(this.battle.wallHp);
           if (needsDraft) {
             this.scene.start('Draft');
@@ -606,6 +624,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'lost':
+          sfx.lost();
           this.run.recordLose();
           this.showRunEnd(false);
           break;

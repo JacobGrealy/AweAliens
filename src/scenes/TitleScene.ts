@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { unlockAudio } from '../audio/sfx';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const INK = { stroke: '#1b1b1b', strokeThickness: 8 } as const;
@@ -65,6 +66,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 600, yoyo: true, repeat: -1 });
 
     this.input.once('pointerdown', () => {
+      unlockAudio();
       this.game.registry.set('run', null);
       this.scene.start('Battle');
     });
