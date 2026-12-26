@@ -6,6 +6,7 @@ import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import { zoneName } from '../config/zones';
 
 const MONO = { fontFamily: 'monospace' } as const;
+const DISPLAY = { fontFamily: '"LuckiestGuy", monospace' } as const;
 
 /**
  * DraftScene — between encounters: pick 1 of 3 cards to ADD to the deck,
@@ -35,7 +36,7 @@ export class DraftScene extends Phaser.Scene {
 
     this.add.rectangle(width / 2, height / 2, width, height, 0x16162a).setDepth(0);
     this.add
-      .text(width / 2, 120, 'ENCOUNTER CLEARED', { ...MONO, fontSize: '44px', color: '#9ccc65', fontStyle: 'bold' })
+      .text(width / 2, 120, 'ENCOUNTER CLEARED', { ...DISPLAY, fontSize: '44px', color: '#9ccc65' })
       .setOrigin(0.5)
       .setDepth(1);
     this.add

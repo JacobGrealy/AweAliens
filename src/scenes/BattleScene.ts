@@ -13,6 +13,7 @@ const CARD_W = LAYOUT.cardW;
 const CARD_H = LAYOUT.cardH;
 
 const MONO = { fontFamily: 'monospace' } as const;
+const DISPLAY = { fontFamily: '"LuckiestGuy", monospace' } as const;
 
 /**
  * BattleScene — renders the headless `Battle` and forwards input.
@@ -315,11 +316,11 @@ export class BattleScene extends Phaser.Scene {
     panel.fillStyle(0x1b2631, 0.62);
     panel.fillRoundedRect(this.scale.width / 2 - 305, 54, 610, 28, 14);
     this.keysText = this.add
-      .text(LAYOUT.hudX, 14, '🔑 0', { ...MONO, fontSize: '30px', color: '#ffd700', fontStyle: 'bold' })
+      .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#ffd700' })
       .setOrigin(0, 0)
       .setDepth(100);
     this.waveText = this.add
-      .text(this.scale.width - 16, 18, 'Get ready…', { ...MONO, fontSize: '20px', color: '#ffffff' })
+      .text(this.scale.width - 16, 18, 'Get ready…', { ...DISPLAY, fontSize: '20px', color: '#ffffff' })
       .setOrigin(1, 0)
       .setDepth(100);
     this.add
@@ -642,10 +643,9 @@ export class BattleScene extends Phaser.Scene {
     const bg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.66);
     const title = this.add
       .text(width / 2, height / 2 - 50, won ? 'RUN CLEARED!' : 'THE GLEEP GOT IN!', {
-        ...MONO,
+        ...DISPLAY,
         fontSize: '52px',
         color: won ? '#9ccc65' : '#ff5252',
-        fontStyle: 'bold',
       })
       .setOrigin(0.5);
     const sub = this.add
@@ -725,6 +725,7 @@ export class BattleScene extends Phaser.Scene {
       .setVisible(false);
     c.add([shadow, rig, tierLabel, hpBg, hpFill, warn]);
     c.setData('rig', rig);
+    c.setData('spr', spr);
     c.setData('phase', Math.random() * Math.PI * 2);
     c.setData('spawned', false);
     c.setData('hpFill', hpFill);
@@ -829,6 +830,7 @@ export class BattleScene extends Phaser.Scene {
     const lx = view.getData('lastX') as number | undefined;
     if (lx !== undefined && al.x < lx && Math.random() < 0.05) this.puff(view.x, view.y + 26, 0x9e9e9e, 1, 8);
     view.setData('lastX', al.x);
+    view.setData('eating', al.eating > 0);
     const shieldFill = view.getData('shieldFill') as Phaser.GameObjects.Rectangle;
     if (al.maxShield > 0) {
       shieldFill.setVisible(true);
@@ -856,12 +858,24 @@ export class BattleScene extends Phaser.Scene {
       rig.scaleY = 1 - b * 0.02;
     }
     for (const view of this.alienViews.values()) {
-      if (!view.getData('spawned')) continue;
+      if (!view.getData('spawned') || view.getData('punching')) continue;
       const rig = view.getData('rig') as Phaser.GameObjects.Container;
       const ph = view.getData('phase') as number;
-      // march waddle: rock side-to-side + little hop
+      if (view.getData('eating')) {
+        // chomp attack: rapid vertical squash while eating an animal
+        const ch = Math.sin(t * 22 + ph);
+        rig.scaleY = 1 + ch * 0.1;
+        rig.scaleX = 1 - ch * 0.06;
+        rig.rotation = 0;
+        rig.y = 0;
+        continue;
+      }
+      // march walk cycle: hop + stride sway + foot-contact squash
+      const hop = Math.abs(Math.cos(t * 7 + ph));
       rig.rotation = Math.sin(t * 7 + ph) * 0.09;
-      rig.y = -Math.abs(Math.cos(t * 7 + ph)) * 3;
+      rig.y = -hop * 3;
+      rig.scaleY = 1 - (1 - hop) * 0.06;
+      rig.scaleX = 1 + (1 - hop) * 0.06;
     }
   }
 
@@ -915,6 +929,8 @@ export class BattleScene extends Phaser.Scene {
           if (sv) {
             const rig = sv.getData('rig') as Phaser.GameObjects.Container;
             this.tweens.add({ targets: rig, scaleX: 0.85, scaleY: 1.12, duration: 60, yoyo: true, ease: 'Quad.easeOut' });
+            const spr = sv.getData('spr') as Phaser.GameObjects.Image;
+            if (spr) this.tweens.add({ targets: spr, y: spr.y - 6, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
           }
         }
       }
@@ -1031,10 +1047,10 @@ export class BattleScene extends Phaser.Scene {
     const icon = this.add.image(0, -12, spriteKey(cardId)).setScale(0.7);
     const name = this.add
       .text(0, h / 2 - 16, def.name, {
-        ...MONO,
-        fontSize: '11px',
+        ...DISPLAY,
+        fontSize: '12px',
         color: isSpell ? '#ffffff' : '#3e2723',
-        fontStyle: 'bold',
+        wordWrap: { width: 122 },
       })
       .setOrigin(0.5);
     c.add([costRing, costBg, costText, icon, name]);

@@ -15,6 +15,18 @@ const config: Phaser.Types.Core.GameConfig = {
   },
 };
 
-const game = new Phaser.Game(config);
-// Expose the game instance for debugging and e2e tests.
-(window as unknown as { game: Phaser.Game }).game = game;
+async function boot(): Promise<void> {
+  // Load the display font before any Text renders so Phaser never falls back to monospace.
+  try {
+    const face = new FontFace('LuckiestGuy', 'url(fonts/LuckiestGuy-Regular.ttf)');
+    await face.load();
+    document.fonts.add(face);
+  } catch {
+    // Font unavailable: font stacks in the scenes fall back to monospace.
+  }
+  const game = new Phaser.Game(config);
+  // Expose the game instance for debugging and e2e tests.
+  (window as unknown as { game: Phaser.Game }).game = game;
+}
+
+void boot();
