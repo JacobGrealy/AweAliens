@@ -330,6 +330,14 @@ export class BattleScene extends Phaser.Scene {
       lot.lineBetween(sx, lotTop + 6, sx, lotTop + lotH - 6);
     }
     lot.lineBetween(lawnX, lotTop + lotH - 6, lawnX + lotW, lotTop + lotH - 6);
+    // yellow wheel stops at the back of each stall
+    for (let i = 0; i < GRID.rows; i++) {
+      const cxp = lawnX + i * cellW + cellW / 2;
+      lot.fillStyle(0x1b1b1b, 0.6);
+      lot.fillRoundedRect(cxp - cellW * 0.28, lotTop + 13, cellW * 0.56, 7, 3);
+      lot.fillStyle(0xfbc02d, 1);
+      lot.fillRoundedRect(cxp - cellW * 0.28, lotTop + 10, cellW * 0.56, 7, 3);
+    }
 
     // ---- zoo entrance arch at the lot/field boundary (aliens walk under it) ----
     const archY = lotTop + lotH - 15;
