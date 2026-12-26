@@ -317,15 +317,19 @@ export class BattleScene extends Phaser.Scene {
     // ---- visitor parking lot: the aliens' landing ground (where the apron was) ----
     const lotTop = lawnY - 40;
     const lotH = 130;
+    const lotW = GRID.rows * cellW;
     const lot = this.add.graphics().setDepth(0);
     lot.fillStyle(0x2b2f36, 1);
-    lot.fillRect(0, lotTop, W, lotH);
+    lot.fillRect(lawnX, lotTop, lotW, lotH);
     lot.fillStyle(0x22262c, 1);
-    lot.fillRect(0, lotTop, W, 8);
-    lot.lineStyle(3, 0xd7ccc8, 0.35);
-    for (let sx = 60; sx < W; sx += 90) {
-      lot.lineBetween(sx, lotTop + 30, sx, lotTop + lotH - 8);
+    lot.fillRect(lawnX, lotTop, lotW, 8);
+    // stall dividers aligned to the grid lanes: one parking space per lane
+    lot.lineStyle(3, 0xd7ccc8, 0.4);
+    for (let i = 0; i <= GRID.rows; i++) {
+      const sx = lawnX + i * cellW;
+      lot.lineBetween(sx, lotTop + 6, sx, lotTop + lotH - 6);
     }
+    lot.lineBetween(lawnX, lotTop + lotH - 6, lawnX + lotW, lotTop + lotH - 6);
 
     // ---- zoo entrance arch at the lot/field boundary (aliens walk under it) ----
     const archY = lotTop + lotH - 15;
