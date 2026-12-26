@@ -456,9 +456,16 @@ export class Battle {
 
   /** Collect a sky Key drop sitting in (col,row). Returns true if one was there. */
   tryCollectKeyAt(col: number, row: number): boolean {
-    const idx = this.keyDrops.findIndex(
-      (k) => Math.floor(k.col) === col && k.row === row,
-    );
+    // Generous pickup: grab the nearest drop within ~1.2 cells of the tap.
+    let idx = -1;
+    let best = 1.2;
+    for (let i = 0; i < this.keyDrops.length; i++) {
+      const d = Math.hypot(this.keyDrops[i].col - col, this.keyDrops[i].row - row);
+      if (d < best) {
+        best = d;
+        idx = i;
+      }
+    }
     if (idx === -1) return false;
     const k = this.keyDrops[idx];
     this.keys += k.amount;

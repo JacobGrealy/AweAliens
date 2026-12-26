@@ -955,11 +955,12 @@ export class BattleScene extends Phaser.Scene {
       let view = this.keyViews.get(k.id);
       if (!view) {
         view = this.add.container(0, 0).setDepth(75);
-        const glow = this.add.circle(0, 0, 20, 0xffd700, 0.35);
-        const key = this.add.circle(0, 0, 13, 0xffd700);
-        const stem = this.add.rectangle(0, 16, 5, 16, 0xffd700);
-        const tooth = this.add.rectangle(5, 20, 8, 4, 0xffd700);
-        view.add([glow, key, stem, tooth]);
+        const glow = this.add.circle(0, 0, 27, 0xffd700, 0.4);
+        const key = this.add.circle(0, 0, 16, 0xffd700);
+        const shine = this.add.circle(-5, -5, 5, 0xfff8d0, 0.9);
+        const stem = this.add.rectangle(0, 19, 6, 20, 0xffd700);
+        const tooth = this.add.rectangle(6, 24, 10, 5, 0xffd700);
+        view.add([glow, key, shine, stem, tooth]);
         this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.15, yoyo: true, repeat: -1, duration: 700 });
         this.keyViews.set(k.id, view);
       }
