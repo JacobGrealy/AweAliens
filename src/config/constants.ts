@@ -27,10 +27,10 @@ export const WALL = {
 /** Pixel layout — PORTRAIT-FIRST: the design canvas is 720x1280 (see main.ts).
  *  Wide/desktop screens pillarbox the same portrait canvas (secondary). */
 export const LAYOUT = {
-  lawnX: 10, // left edge of the lawn
-  lawnY: 96, // top edge of the lawn (aliens spawn up here, march down)
-  cellW: 140, // width per lane (grid rows map across x)
-  cellH: 128, // height per depth step (grid cols map down y)
+  lawnX: 70, // left edge of the lawn (side margins hold scenery)
+  lawnY: 210, // top edge of the lawn (taller sky band for saucer spawns)
+  cellW: 116, // width per lane (grid rows map across x)
+  cellH: 110, // height per depth step (grid cols map down y)
   handY: 1300, // top of the 5x2 hand grid
   cardW: 132,
   cardH: 104,

@@ -35,6 +35,7 @@ export class BattleScene extends Phaser.Scene {
 
   private keysText!: Phaser.GameObjects.Text;
   private waveText!: Phaser.GameObjects.Text;
+  private hudPanel!: Phaser.GameObjects.Graphics;
   private wallHpFill!: Phaser.GameObjects.Rectangle;
   private wallHpText!: Phaser.GameObjects.Text;
   private drawFill!: Phaser.GameObjects.Rectangle;
@@ -288,6 +289,31 @@ export class BattleScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.25);
     g.fillRect(lawnX, lawnY, lawnW, 24);
 
+    // ---- side scenery margins (outside the playfield) ----
+    const sc = this.add.graphics().setDepth(2);
+    const pine = (x: number, y: number, s: number): void => {
+      sc.fillStyle(0x05201d, 1);
+      sc.fillRect(x - 2 * s, y - 8 * s, 4 * s, 10 * s);
+      sc.fillTriangle(x - 12 * s, y - 6 * s, x + 12 * s, y - 6 * s, x, y - 26 * s);
+      sc.fillTriangle(x - 9 * s, y - 16 * s, x + 9 * s, y - 16 * s, x, y - 34 * s);
+    };
+    const rock = (x: number, y: number, s: number): void => {
+      sc.fillStyle(0x0a3a36, 1);
+      sc.fillEllipse(x, y, 30 * s, 16 * s);
+    };
+    const crystal = (x: number, y: number, s: number): void => {
+      sc.fillStyle(0x64ffda, 0.45);
+      sc.fillTriangle(x - 5 * s, y, x + 5 * s, y, x, y - 16 * s);
+    };
+    for (let y = 250; y < 1180; y += 160) {
+      pine(26, y, 1.0);
+      rock(46, y + 70, 1.0);
+      crystal(20, y + 120, 1.0);
+      pine(694, y + 80, 0.9);
+      rock(676, y + 150, 0.9);
+      crystal(700, y + 40, 0.8);
+    }
+
     // Back Wall — a rickety zoo fence across the bottom edge.
     const wallH = 36;
     const wallW = GRID.rows * cellW;
@@ -317,19 +343,13 @@ export class BattleScene extends Phaser.Scene {
     // Wooden hand tray so the bottom of the screen reads as a surface, not void.
     const tray = this.add.graphics().setDepth(5);
     tray.fillStyle(0x241a14, 0.97);
-    tray.fillRoundedRect(0, 1282, this.scale.width, this.scale.height - 1282, { tl: 26, tr: 26, bl: 0, br: 0 });
+    tray.fillRoundedRect(0, 1236, this.scale.width, this.scale.height - 1236, { tl: 26, tr: 26, bl: 0, br: 0 });
     tray.fillStyle(0xf6e7c1, 0.95);
-    tray.fillRoundedRect(0, 1282, this.scale.width, 16, { tl: 16, tr: 16, bl: 0, br: 0 });
+    tray.fillRoundedRect(0, 1236, this.scale.width, 16, { tl: 16, tr: 16, bl: 0, br: 0 });
     tray.fillStyle(0xff8a3d, 0.8);
-    tray.fillRect(0, 1298, this.scale.width, 3);
+    tray.fillRect(0, 1252, this.scale.width, 3);
 
-    const panel = this.add.graphics().setDepth(99);
-    panel.fillStyle(0xf6e7c1, 0.95);
-    panel.fillRoundedRect(8, 8, 168, 48, 12);
-    panel.fillRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
-    panel.lineStyle(2, 0x1b1b1b, 0.9);
-    panel.strokeRoundedRect(8, 8, 168, 48, 12);
-    panel.strokeRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
+    this.hudPanel = this.add.graphics().setDepth(99);
     this.keysText = this.add
       .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#b3541e' })
       .setOrigin(0, 0)
@@ -1120,6 +1140,18 @@ export class BattleScene extends Phaser.Scene {
     const tw = this.battle.totalWaves;
     const zone = zoneName(this.run.currentEncounter.zone);
     this.waveText.setText(ws === 0 ? `${zone} — get ready…` : `Wave ${ws}/${tw} · ${zone}`);
+    if (ws > 0) this.waveText.setVisible(false); // banner retires once combat starts
+    this.hudPanel.clear();
+    this.hudPanel.fillStyle(0xf6e7c1, 0.95);
+    this.hudPanel.lineStyle(2, 0x1b1b1b, 0.9);
+    const kw = this.keysText.width + 28;
+    this.hudPanel.fillRoundedRect(8, 8, kw, 48, 12);
+    this.hudPanel.strokeRoundedRect(8, 8, kw, 48, 12);
+    if (this.waveText.visible) {
+      const zw = this.waveText.width + 28;
+      this.hudPanel.fillRoundedRect(this.scale.width - 8 - zw, 8, zw, 48, 12);
+      this.hudPanel.strokeRoundedRect(this.scale.width - 8 - zw, 8, zw, 48, 12);
+    }
 
     const frac = Math.max(0, this.battle.wallHp / WALL.maxHp);
     this.wallHpFill.scaleX = frac;
