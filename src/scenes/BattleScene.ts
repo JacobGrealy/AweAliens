@@ -288,10 +288,24 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private buildHUD(): void {
+    // Wooden hand tray so the bottom of the screen reads as a surface, not void.
+    const tray = this.add.graphics().setDepth(5);
+    tray.fillStyle(0x4e342e, 0.95);
+    tray.fillRoundedRect(0, 1282, this.scale.width, this.scale.height - 1282, { tl: 26, tr: 26, bl: 0, br: 0 });
+    tray.fillStyle(0x6d4c41, 0.95);
+    tray.fillRoundedRect(0, 1282, this.scale.width, 16, { tl: 16, tr: 16, bl: 0, br: 0 });
+    tray.fillStyle(0x3e2723, 0.6);
+    tray.fillRect(0, 1298, this.scale.width, 3);
+
     const panel = this.add.graphics().setDepth(99);
-    panel.fillStyle(0x000000, 0.28);
-    panel.fillRoundedRect(8, 8, 160, 46, 10);
-    panel.fillRoundedRect(this.scale.width - 240, 8, 232, 46, 10);
+    panel.fillStyle(0x1b2631, 0.72);
+    panel.fillRoundedRect(8, 8, 168, 48, 12);
+    panel.fillRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
+    panel.lineStyle(2, 0xffffff, 0.16);
+    panel.strokeRoundedRect(8, 8, 168, 48, 12);
+    panel.strokeRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
+    panel.fillStyle(0x1b2631, 0.62);
+    panel.fillRoundedRect(this.scale.width / 2 - 305, 54, 610, 28, 14);
     this.keysText = this.add
       .text(LAYOUT.hudX, 14, '🔑 0', { ...MONO, fontSize: '30px', color: '#ffd700', fontStyle: 'bold' })
       .setOrigin(0, 0)
@@ -310,11 +324,11 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(100);
 
     // Draw pacer + deck/discard strip (just above the hand).
-    const stripY = LAYOUT.handY - 22;
+    const stripY = this.scale.height - 26;
     this.add.text(LAYOUT.lawnX, stripY, 'NEXT DRAW', { ...MONO, fontSize: '12px', color: '#eceff1' })
       .setOrigin(0, 0.5)
       .setDepth(100);
-    this.add.rectangle(LAYOUT.lawnX + 130, stripY, 150, 12, 0x37474f).setDepth(100);
+    this.add.rectangle(LAYOUT.lawnX + 130, stripY, 150, 12, 0x1b2631).setDepth(100);
     this.drawFill = this.add
       .rectangle(LAYOUT.lawnX + 55, stripY, 150, 12, 0x29b6f6)
       .setOrigin(0, 0.5)
