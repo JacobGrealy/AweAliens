@@ -84,6 +84,7 @@ export interface WaveSpawn {
   alien: string;
   count: number;
   lanes?: number[]; // omitted = random lanes
+  gap?: number; // seconds between consecutive members (staggered trickle)
 }
 export interface WaveDef {
   at: number; // seconds into the encounter

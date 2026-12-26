@@ -18,6 +18,7 @@ import type {
   ProjectileEntity,
   SpellDef,
   TierDef,
+  WaveSpawn,
 } from './types';
 
 export interface PlayCheck {
@@ -50,6 +51,8 @@ export class Battle {
 
   private nextId = 1;
   private waveIndex = 0;
+  private pending: { alien: string; group: WaveSpawn; index: number; time: number }[] = [];
+  private lastLaneAt: number[] = [-99, -99, -99, -99, -99];
   private skyDropTimer: number;
 
   constructor(
@@ -78,6 +81,7 @@ export class Battle {
     this.updateDraw(dt);
     this.updateSkyDrops(dt);
     this.updateWaves();
+    this.releasePending();
     this.updateAliens(dt);
     this.updateAnimals(dt);
     this.updateProjectiles(dt);
@@ -126,13 +130,41 @@ export class Battle {
     if (this.waveIndex >= this.encounter.waves.length) return;
     const wave = this.encounter.waves[this.waveIndex];
     if (this.time < wave.at) return;
+    // Queue members for staggered release instead of popping the whole wave at once.
     for (const spawn of wave.spawns) {
-      const lanes = spawn.lanes ?? this.randomLanes(spawn.count);
+      const gap = spawn.gap ?? (wave.big ? 0.45 : spawn.count > 1 ? 0.9 : 0);
       for (let i = 0; i < spawn.count; i++) {
-        this.spawnAlien(spawn.alien, lanes[i % lanes.length]);
+        this.pending.push({ alien: spawn.alien, group: spawn, index: i, time: wave.at + i * gap });
       }
     }
     this.waveIndex++;
+  }
+
+  private releasePending(): void {
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const p = this.pending[i];
+      if (this.time < p.time) continue;
+      this.pending.splice(i, 1);
+      this.spawnAlien(p.alien, this.chooseLane(p.group, p.index));
+    }
+  }
+
+  // Pick a lane, avoiding one that just released so a wave spreads across columns.
+  private chooseLane(group: WaveSpawn, index: number): number {
+    let lane: number;
+    if (group.lanes && group.lanes.length) lane = group.lanes[index % group.lanes.length];
+    else lane = this.rng.int(0, GRID.rows - 1);
+    if (this.time - this.lastLaneAt[lane] < 0.5) {
+      for (let k = 0; k < GRID.rows; k++) {
+        const alt = (lane + 1 + k) % GRID.rows;
+        if (this.time - this.lastLaneAt[alt] >= 0.5) {
+          lane = alt;
+          break;
+        }
+      }
+    }
+    this.lastLaneAt[lane] = this.time;
+    return lane;
   }
 
   private updateAliens(dt: number): void {

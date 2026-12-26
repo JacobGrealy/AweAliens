@@ -34,7 +34,6 @@ export class BattleScene extends Phaser.Scene {
   private selectedAnimal: { col: number; row: number } | null = null;
 
   private keysText!: Phaser.GameObjects.Text;
-  private waveText!: Phaser.GameObjects.Text;
   private hudPanel!: Phaser.GameObjects.Graphics;
   private wallHpFill!: Phaser.GameObjects.Rectangle;
   private wallHpText!: Phaser.GameObjects.Text;
@@ -401,10 +400,6 @@ export class BattleScene extends Phaser.Scene {
     this.keysText = this.add
       .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#b3541e' })
       .setOrigin(0, 0)
-      .setDepth(100);
-    this.waveText = this.add
-      .text(this.scale.width - 16, 18, 'Get ready…', { ...DISPLAY, fontSize: '20px', color: '#263238' })
-      .setOrigin(1, 0)
       .setDepth(100);
 
     // Draw pacer + deck/discard strip (just above the hand).
@@ -1231,19 +1226,28 @@ export class BattleScene extends Phaser.Scene {
     this.keysText.setText(`🔑 ${this.battle.keys}`);
     const ws = this.battle.wavesSpawned;
     const tw = this.battle.totalWaves;
-    const zone = zoneName(this.run.currentEncounter.zone);
-    this.waveText.setText(ws === 0 ? `${zone} — get ready…` : `Wave ${ws}/${tw} · ${zone}`);
-    if (ws > 0) this.waveText.setVisible(false); // banner retires once combat starts
     this.hudPanel.clear();
     this.hudPanel.fillStyle(0xf6e7c1, 0.95);
     this.hudPanel.lineStyle(2, 0x1b1b1b, 0.9);
     const kw = this.keysText.width + 28;
     this.hudPanel.fillRoundedRect(8, 8, kw, 48, 12);
     this.hudPanel.strokeRoundedRect(8, 8, kw, 48, 12);
-    if (this.waveText.visible) {
-      const zw = this.waveText.width + 28;
-      this.hudPanel.fillRoundedRect(this.scale.width - 8 - zw, 8, zw, 48, 12);
-      this.hudPanel.strokeRoundedRect(this.scale.width - 8 - zw, 8, zw, 48, 12);
+    // wave progress bar with flag pips (replaces the old text banner)
+    const bw = 200;
+    const bx = this.scale.width - 8 - bw;
+    this.hudPanel.fillRoundedRect(bx, 8, bw + 8, 44, 12);
+    this.hudPanel.strokeRoundedRect(bx, 8, bw + 8, 44, 12);
+    this.hudPanel.fillStyle(0x263238, 1);
+    this.hudPanel.fillRoundedRect(bx + 10, 16, bw - 12, 12, 6);
+    const wfrac = tw > 0 ? ws / tw : 0;
+    this.hudPanel.fillStyle(0x64ffda, 1);
+    this.hudPanel.fillRoundedRect(bx + 10, 16, Math.max(8, (bw - 12) * wfrac), 12, 6);
+    const waves = this.run.currentEncounter.waves;
+    for (let i = 0; i < waves.length; i++) {
+      const px = bx + 12 + (i / Math.max(1, waves.length - 1)) * (bw - 24);
+      const spawned = i < ws;
+      this.hudPanel.fillStyle(waves[i].big ? 0xff8a3d : spawned ? 0x263238 : 0x90a4ae, 1);
+      this.hudPanel.fillCircle(px, 38, 4);
     }
 
     const frac = Math.max(0, this.battle.wallHp / WALL.maxHp);
