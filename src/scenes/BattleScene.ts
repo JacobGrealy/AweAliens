@@ -215,18 +215,26 @@ export class BattleScene extends Phaser.Scene {
     const laneW = cellW;
     const lawnW = GRID.rows * laneW;
     const lawnH = GRID.cols * cellH;
-    for (let row = 0; row < GRID.rows; row++) {
-      const x0 = lawnX + row * laneW;
-      g.fillStyle(row % 2 === 0 ? 0x8bc34a : 0x7cb342, 1);
-      g.fillRect(x0, lawnY, laneW, lawnH);
-      // soft light-to-dark ramp per lane for depth
-      g.fillGradientStyle(0xffffff, 0xffffff, 0x1b5e20, 0x1b5e20, 0.06, 0.06, 0.05, 0.05);
-      g.fillRect(x0, lawnY, laneW, lawnH);
-      // mow streaks along the lane
-      g.fillStyle(0xffffff, 0.05);
-      for (let my = lawnY + 10; my < bottom; my += 24) g.fillRect(x0 + 4, my, laneW - 8, 2);
-      g.fillStyle(0xffffff, 0.07);
-      g.fillRect(x0, lawnY, 3, lawnH);
+    // ---- checkered lawn: every grid slot reads as a mowed tile ----
+    for (let col = 0; col < GRID.cols; col++) {
+      for (let row = 0; row < GRID.rows; row++) {
+        const x = lawnX + row * laneW;
+        const y = bottom - (col + 1) * cellH;
+        g.fillStyle((col + row) % 2 === 0 ? 0x8bc34a : 0x79ae43, 1);
+        g.fillRect(x, y, laneW, cellH);
+        g.fillGradientStyle(0xffffff, 0xffffff, 0x1b5e20, 0x1b5e20, 0.05, 0.05, 0.06, 0.06);
+        g.fillRect(x, y, laneW, cellH);
+      }
+    }
+    // slot seams so the grid reads clearly
+    g.lineStyle(2, 0x2e5d1c, 0.22);
+    for (let col = 0; col <= GRID.cols; col++) {
+      const y = bottom - col * cellH;
+      g.lineBetween(lawnX, y, lawnX + lawnW, y);
+    }
+    for (let row = 0; row <= GRID.rows; row++) {
+      const x = lawnX + row * laneW;
+      g.lineBetween(x, lawnY, x, bottom);
     }
     // organic sun/moisture patches (ellipses, not rectangles)
     for (let i = 0; i < 26; i++) {
