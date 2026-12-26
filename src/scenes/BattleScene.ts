@@ -314,6 +314,35 @@ export class BattleScene extends Phaser.Scene {
       crystal(700, y + 40, 0.8);
     }
 
+    // ---- alien landing apron + per-lane rift pads (top of field) ----
+    const lzW = GRID.rows * cellW;
+    const lz = this.add.graphics().setDepth(1);
+    const lzTop = lawnY - 44;
+    const lzH = cellH * 1.2 + 44;
+    lz.fillStyle(0x0a3a36, 1);
+    lz.fillRoundedRect(lawnX, lzTop, lzW, lzH, { tl: 10, tr: 10, bl: 0, br: 0 });
+    lz.fillStyle(0x14453c, 1);
+    lz.fillRoundedRect(lawnX + 6, lzTop + 6, lzW - 12, lzH - 12, { tl: 8, tr: 8, bl: 0, br: 0 });
+    // glowing rift edge along the top of the apron
+    lz.lineStyle(3, 0x64ffda, 0.5);
+    lz.lineBetween(lawnX + 4, lzTop + 2, lawnX + lzW - 4, lzTop + 2);
+    // hazard chevrons blending the apron into the lawn
+    lz.lineStyle(3, 0xff8a3d, 0.45);
+    for (let cx2 = lawnX + 12; cx2 < lawnX + lzW - 12; cx2 += 26) {
+      lz.lineBetween(cx2, lzTop + lzH - 12, cx2 + 10, lzTop + lzH - 4);
+    }
+    // one landing pad per lane
+    for (let row = 0; row < GRID.rows; row++) {
+      const px = lawnX + row * cellW + cellW / 2;
+      const py = lawnY + cellH * 0.5;
+      lz.fillStyle(0x64ffda, 0.12);
+      lz.fillEllipse(px, py, 64, 26);
+      lz.lineStyle(2, 0x64ffda, 0.55);
+      lz.strokeEllipse(px, py, 64, 26);
+      lz.fillStyle(0x062824, 0.8);
+      lz.fillEllipse(px, py, 40, 16);
+    }
+
     // Back Wall — a rickety zoo fence across the bottom edge.
     const wallH = 36;
     const wallW = GRID.rows * cellW;
@@ -941,8 +970,9 @@ export class BattleScene extends Phaser.Scene {
   // Pulp drop-in: a saucer beams an alien down through an atomic rift,
   // the alien coalesces, then the saucer peels away.
   private spawnDrop(view: Phaser.GameObjects.Container, x: number, y: number): void {
-    this.flashCircle(x, y, 0x64ffda, 40);
-    this.ringFlash(x, y, 0x64ffda, 26);
+    const padY = y + LAYOUT.cellH * 0.5;
+    this.flashCircle(x, padY, 0x64ffda, 40);
+    this.ringFlash(x, padY, 0x64ffda, 26);
     view.setScale(0);
     view.setAlpha(0);
     this.tweens.add({ targets: view, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' });
@@ -954,8 +984,8 @@ export class BattleScene extends Phaser.Scene {
       [
         { x: -6, y: 4 },
         { x: 6, y: 4 },
-        { x: 18, y: y - 40 },
-        { x: -18, y: y - 40 },
+        { x: 18, y: padY - 40 },
+        { x: -18, y: padY - 40 },
       ],
       true,
     );
