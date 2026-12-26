@@ -56,9 +56,6 @@ export class TitleScene extends Phaser.Scene {
     this.add.text(W / 2, 620, 'ANIMALS', { ...DISPLAY, fontSize: '92px', color: '#f6e7c1', ...INK }).setOrigin(0.5);
     this.add.text(W / 2, 720, 'VS', { ...DISPLAY, fontSize: '44px', color: '#ff8a3d', ...INK }).setOrigin(0.5);
     this.add.text(W / 2, 820, 'ALIENS', { ...DISPLAY, fontSize: '92px', color: '#64ffda', ...INK }).setOrigin(0.5);
-    this.add
-      .text(W / 2, 920, 'a pulp zoo defense', { fontFamily: 'monospace', fontSize: '24px', color: '#d7ccc8' })
-      .setOrigin(0.5);
 
     const tap = this.add
       .text(W / 2, 1160, 'TAP TO START', { ...DISPLAY, fontSize: '44px', color: '#ffd700', ...INK })
