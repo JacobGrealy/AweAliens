@@ -330,8 +330,6 @@ export class BattleScene extends Phaser.Scene {
     panel.lineStyle(2, 0x1b1b1b, 0.9);
     panel.strokeRoundedRect(8, 8, 168, 48, 12);
     panel.strokeRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
-    panel.fillStyle(0xf6e7c1, 0.9);
-    panel.fillRoundedRect(this.scale.width / 2 - 305, 54, 610, 28, 14);
     this.keysText = this.add
       .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#b3541e' })
       .setOrigin(0, 0)
@@ -339,14 +337,6 @@ export class BattleScene extends Phaser.Scene {
     this.waveText = this.add
       .text(this.scale.width - 16, 18, 'Get ready…', { ...DISPLAY, fontSize: '20px', color: '#263238' })
       .setOrigin(1, 0)
-      .setDepth(100);
-    this.add
-      .text(this.scale.width / 2, 56, 'tap card → tap lane · tap 2 identical neighbors to merge', {
-        ...MONO,
-        fontSize: '13px',
-        color: '#3e2723',
-      })
-      .setOrigin(0.5, 0)
       .setDepth(100);
 
     // Draw pacer + deck/discard strip (just above the hand).
