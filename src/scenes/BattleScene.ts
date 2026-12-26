@@ -314,34 +314,48 @@ export class BattleScene extends Phaser.Scene {
       crystal(700, y + 40, 0.8);
     }
 
-    // ---- alien landing apron + per-lane rift pads (top of field) ----
-    const lzW = GRID.rows * cellW;
-    const lz = this.add.graphics().setDepth(1);
-    const lzTop = lawnY - 44;
-    const lzH = cellH * 1.2 + 44;
-    lz.fillStyle(0x0a3a36, 1);
-    lz.fillRoundedRect(lawnX, lzTop, lzW, lzH, { tl: 10, tr: 10, bl: 0, br: 0 });
-    lz.fillStyle(0x14453c, 1);
-    lz.fillRoundedRect(lawnX + 6, lzTop + 6, lzW - 12, lzH - 12, { tl: 8, tr: 8, bl: 0, br: 0 });
-    // glowing rift edge along the top of the apron
-    lz.lineStyle(3, 0x64ffda, 0.5);
-    lz.lineBetween(lawnX + 4, lzTop + 2, lawnX + lzW - 4, lzTop + 2);
-    // hazard chevrons blending the apron into the lawn
-    lz.lineStyle(3, 0xff8a3d, 0.45);
-    for (let cx2 = lawnX + 12; cx2 < lawnX + lzW - 12; cx2 += 26) {
-      lz.lineBetween(cx2, lzTop + lzH - 12, cx2 + 10, lzTop + lzH - 4);
+    // ---- visitor parking lot: the aliens' landing ground ----
+    const lotH = 150;
+    const lot = this.add.graphics().setDepth(0);
+    lot.fillStyle(0x2b2f36, 1);
+    lot.fillRect(0, 0, W, lotH);
+    lot.fillStyle(0x22262c, 1);
+    lot.fillRect(0, 0, W, 10);
+    lot.lineStyle(3, 0xd7ccc8, 0.4);
+    for (let sx = 60; sx < W; sx += 90) {
+      lot.lineBetween(sx, 44, sx, lotH - 8);
     }
-    // one landing pad per lane
-    for (let row = 0; row < GRID.rows; row++) {
-      const px = lawnX + row * cellW + cellW / 2;
-      const py = lawnY; // pad sits exactly on the alien spawn line
-      lz.fillStyle(0x64ffda, 0.12);
-      lz.fillEllipse(px, py, 64, 26);
-      lz.lineStyle(2, 0x64ffda, 0.55);
-      lz.strokeEllipse(px, py, 64, 26);
-      lz.fillStyle(0x062824, 0.8);
-      lz.fillEllipse(px, py, 40, 16);
-    }
+    const car = (x: number, y: number, c: number): void => {
+      lot.fillStyle(0x111418, 1);
+      lot.fillRoundedRect(x - 27, y - 13, 54, 26, 9);
+      lot.fillStyle(c, 1);
+      lot.fillRoundedRect(x - 24, y - 11, 48, 22, 8);
+      lot.fillStyle(0x9fb6c1, 1);
+      lot.fillRoundedRect(x - 13, y - 8, 26, 10, 4);
+    };
+    car(105, 74, 0xc94f4f);
+    car(285, 100, 0x4f8fc9);
+    car(465, 74, 0x6aa84f);
+    car(645, 100, 0xd9a066);
+
+    // ---- zoo entrance arch (aliens walk under it onto the field) ----
+    const arch = this.add.graphics().setDepth(25);
+    arch.fillStyle(0x4e342e, 1);
+    arch.fillRect(34, 140, 26, 72);
+    arch.fillRect(W - 60, 140, 26, 72);
+    arch.fillStyle(0x6d4c41, 1);
+    arch.fillRect(34, 140, 26, 8);
+    arch.fillRect(W - 60, 140, 26, 8);
+    arch.fillStyle(0x4e342e, 1);
+    arch.fillRoundedRect(24, 140, W - 48, 18, 8);
+    arch.fillStyle(0xf6e7c1, 1);
+    arch.fillRoundedRect(W / 2 - 96, 128, 192, 36, 8);
+    arch.lineStyle(3, 0x1b1b1b, 0.9);
+    arch.strokeRoundedRect(W / 2 - 96, 128, 192, 36, 8);
+    this.add
+      .text(W / 2, 146, 'AWÉ ZOO', { fontFamily: '"AlfaSlab", monospace', fontSize: '24px', color: '#b3541e' })
+      .setOrigin(0.5)
+      .setDepth(26);
 
     // Back Wall — a rickety zoo fence across the bottom edge.
     const wallH = 36;
