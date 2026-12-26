@@ -1259,18 +1259,19 @@ export class BattleScene extends Phaser.Scene {
     this.hudPanel.fillStyle(0x263238, 1);
     this.hudPanel.fillRoundedRect(bx + 10, 16, bw - 12, 12, 6);
     const waves = this.run.currentEncounter.waves;
-    // continuous fill: interpolate between wave triggers instead of stepping
+    // continuous fill that LEADS: it arrives at a wave's marker ~2s before the wave triggers
     let wfrac = 0;
     if (tw > 0 && ws > 0) {
       const lastAt = waves[ws - 1].at;
       const nextAt = ws < tw ? waves[ws].at : lastAt + 20;
-      const within = Phaser.Math.Clamp((this.battle.time - lastAt) / Math.max(1, nextAt - lastAt), 0, 1);
+      const span = Math.max(1, nextAt - lastAt - 2);
+      const within = Phaser.Math.Clamp((this.battle.time - lastAt) / span, 0, 1);
       wfrac = (ws - 1 + within) / tw;
     }
     this.hudPanel.fillStyle(0x64ffda, 1);
     this.hudPanel.fillRoundedRect(bx + 10, 16, Math.max(8, (bw - 12) * wfrac), 12, 6);
     for (let i = 0; i < waves.length; i++) {
-      const px = bx + 12 + (i / Math.max(1, waves.length - 1)) * (bw - 24);
+      const px = bx + 10 + (i / Math.max(1, tw)) * (bw - 12);
       const spawned = i < ws;
       this.hudPanel.fillStyle(waves[i].big ? 0xff8a3d : spawned ? 0x263238 : 0x90a4ae, 1);
       this.hudPanel.fillCircle(px, 38, 4);
