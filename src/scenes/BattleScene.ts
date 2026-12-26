@@ -342,12 +342,15 @@ export class BattleScene extends Phaser.Scene {
     // ---- zoo entrance arch at the lot/field boundary (aliens walk under it) ----
     const archY = lotTop + lotH - 15;
     const arch = this.add.graphics().setDepth(25);
+    const colH = this.lawnBottom() - archY;
+    const colL = lawnX - 13;
+    const colR = lawnX + lotW - 13;
     arch.fillStyle(0x4e342e, 1);
-    arch.fillRect(34, archY, 26, 62);
-    arch.fillRect(W - 60, archY, 26, 62);
+    arch.fillRect(colL, archY, 26, colH);
+    arch.fillRect(colR, archY, 26, colH);
     arch.fillStyle(0x6d4c41, 1);
-    arch.fillRect(34, archY, 26, 8);
-    arch.fillRect(W - 60, archY, 26, 8);
+    arch.fillRect(colL, archY, 26, 8);
+    arch.fillRect(colR, archY, 26, 8);
     arch.fillStyle(0x4e342e, 1);
     arch.fillRoundedRect(24, archY, W - 48, 18, 8);
     arch.fillStyle(0xf6e7c1, 1);
