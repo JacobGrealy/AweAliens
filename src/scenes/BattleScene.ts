@@ -314,46 +314,36 @@ export class BattleScene extends Phaser.Scene {
       crystal(700, y + 40, 0.8);
     }
 
-    // ---- visitor parking lot: the aliens' landing ground ----
-    const lotH = 150;
+    // ---- visitor parking lot: the aliens' landing ground (where the apron was) ----
+    const lotTop = lawnY - 40;
+    const lotH = 130;
     const lot = this.add.graphics().setDepth(0);
     lot.fillStyle(0x2b2f36, 1);
-    lot.fillRect(0, 0, W, lotH);
+    lot.fillRect(0, lotTop, W, lotH);
     lot.fillStyle(0x22262c, 1);
-    lot.fillRect(0, 0, W, 10);
-    lot.lineStyle(3, 0xd7ccc8, 0.4);
+    lot.fillRect(0, lotTop, W, 8);
+    lot.lineStyle(3, 0xd7ccc8, 0.35);
     for (let sx = 60; sx < W; sx += 90) {
-      lot.lineBetween(sx, 44, sx, lotH - 8);
+      lot.lineBetween(sx, lotTop + 30, sx, lotTop + lotH - 8);
     }
-    const car = (x: number, y: number, c: number): void => {
-      lot.fillStyle(0x111418, 1);
-      lot.fillRoundedRect(x - 27, y - 13, 54, 26, 9);
-      lot.fillStyle(c, 1);
-      lot.fillRoundedRect(x - 24, y - 11, 48, 22, 8);
-      lot.fillStyle(0x9fb6c1, 1);
-      lot.fillRoundedRect(x - 13, y - 8, 26, 10, 4);
-    };
-    car(105, 74, 0xc94f4f);
-    car(285, 100, 0x4f8fc9);
-    car(465, 74, 0x6aa84f);
-    car(645, 100, 0xd9a066);
 
-    // ---- zoo entrance arch (aliens walk under it onto the field) ----
+    // ---- zoo entrance arch at the lot/field boundary (aliens walk under it) ----
+    const archY = lotTop + lotH - 15;
     const arch = this.add.graphics().setDepth(25);
     arch.fillStyle(0x4e342e, 1);
-    arch.fillRect(34, 140, 26, 72);
-    arch.fillRect(W - 60, 140, 26, 72);
+    arch.fillRect(34, archY, 26, 62);
+    arch.fillRect(W - 60, archY, 26, 62);
     arch.fillStyle(0x6d4c41, 1);
-    arch.fillRect(34, 140, 26, 8);
-    arch.fillRect(W - 60, 140, 26, 8);
+    arch.fillRect(34, archY, 26, 8);
+    arch.fillRect(W - 60, archY, 26, 8);
     arch.fillStyle(0x4e342e, 1);
-    arch.fillRoundedRect(24, 140, W - 48, 18, 8);
+    arch.fillRoundedRect(24, archY, W - 48, 18, 8);
     arch.fillStyle(0xf6e7c1, 1);
-    arch.fillRoundedRect(W / 2 - 96, 128, 192, 36, 8);
+    arch.fillRoundedRect(W / 2 - 96, archY - 12, 192, 36, 8);
     arch.lineStyle(3, 0x1b1b1b, 0.9);
-    arch.strokeRoundedRect(W / 2 - 96, 128, 192, 36, 8);
+    arch.strokeRoundedRect(W / 2 - 96, archY - 12, 192, 36, 8);
     this.add
-      .text(W / 2, 146, 'AWÉ ZOO', { fontFamily: '"AlfaSlab", monospace', fontSize: '24px', color: '#b3541e' })
+      .text(W / 2, archY + 6, 'AWÉ ZOO', { fontFamily: '"AlfaSlab", monospace', fontSize: '24px', color: '#b3541e' })
       .setOrigin(0.5)
       .setDepth(26);
 
