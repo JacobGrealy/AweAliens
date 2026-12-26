@@ -987,21 +987,21 @@ export class BattleScene extends Phaser.Scene {
   // the alien coalesces, then the saucer peels away.
   private spawnDrop(view: Phaser.GameObjects.Container, x: number, y: number): void {
     const padY = y; // align rift/beam with the alien's actual landing line
-    this.flashCircle(x, padY, 0x64ffda, 40);
-    this.ringFlash(x, padY, 0x64ffda, 26);
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const hoverY = 40;
     view.setScale(0);
     view.setAlpha(0);
-    this.tweens.add({ targets: view, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' });
 
-    const saucer = this.add.container(x, 40).setDepth(58);
-    const beam = this.add.graphics();
+    const saucer = this.add.container(0, 0).setDepth(58);
+    const beam = this.add.graphics().setAlpha(0);
     beam.fillStyle(0x64ffda, 0.22);
     beam.fillPoints(
       [
         { x: -6, y: 4 },
         { x: 6, y: 4 },
-        { x: 18, y: padY - 40 },
-        { x: -18, y: padY - 40 },
+        { x: 18, y: padY - hoverY },
+        { x: -18, y: padY - hoverY },
       ],
       true,
     );
@@ -1012,16 +1012,59 @@ export class BattleScene extends Phaser.Scene {
     const l2 = this.add.circle(0, 4, 3, 0xff8a3d);
     const l3 = this.add.circle(16, 2, 3, 0xff8a3d);
     saucer.add([body, dome, l1, l2, l3]);
-    this.tweens.add({ targets: saucer, y: 34, duration: 500, yoyo: true, repeat: 1, ease: 'Sine.inOut' });
-    this.tweens.add({
-      targets: saucer,
-      y: -80,
-      alpha: 0,
-      duration: 450,
-      delay: 900,
-      ease: 'Cubic.easeIn',
-      onComplete: () => saucer.destroy(),
-    });
+
+    // heads-up: the saucer arrives, hovers and charges the beam, THEN drops.
+    const fire = (): void => {
+      this.flashCircle(x, padY, 0x64ffda, 40);
+      this.ringFlash(x, padY, 0x64ffda, 26);
+      this.tweens.add({ targets: beam, alpha: 1, duration: 120 });
+      this.tweens.add({ targets: view, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' });
+      this.time.delayedCall(300, () => {
+        this.tweens.add({
+          targets: saucer,
+          y: -90,
+          alpha: 0,
+          duration: 450,
+          ease: 'Cubic.easeIn',
+          onComplete: () => saucer.destroy(),
+        });
+      });
+    };
+    const arrive = (): void => {
+      this.tweens.add({ targets: saucer, y: hoverY - 6, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.time.delayedCall(900, fire);
+    };
+
+    const roll = Math.random();
+    if (roll < 0.6) {
+      // common: descend from above
+      saucer.setPosition(x, -70);
+      this.tweens.add({ targets: saucer, y: hoverY, duration: 600, ease: 'Sine.out', onComplete: arrive });
+    } else if (roll < 0.9) {
+      // sometimes: slide in from a side at hover height
+      const fromLeft = roll < 0.75;
+      saucer.setPosition(fromLeft ? -70 : W + 70, hoverY);
+      this.tweens.add({ targets: saucer, x: x, duration: 700, ease: 'Sine.out', onComplete: arrive });
+    } else {
+      // rare: climb the entire side of the screen, then slide into position
+      const sideX = roll < 0.95 ? 36 : W - 36;
+      saucer.setPosition(sideX, H + 70);
+      this.tweens.add({
+        targets: saucer,
+        y: hoverY,
+        duration: 1100,
+        ease: 'Sine.in',
+        onComplete: () => {
+          this.tweens.add({
+            targets: saucer,
+            x: x,
+            duration: 500,
+            ease: 'Sine.out',
+            onComplete: arrive,
+          });
+        },
+      });
+    }
   }
 
   private syncProjectiles(): void {
