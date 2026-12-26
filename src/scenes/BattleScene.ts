@@ -850,7 +850,7 @@ export class BattleScene extends Phaser.Scene {
         view = this.makeAlienView(al);
         this.alienViews.set(al.id, view);
         const sp = this.alienXY(al);
-        this.spawnDrop(view, sp.x, sp.y);
+        this.spawnDrop(view, sp.x, sp.y, al.id);
       }
       const p = this.alienXY(al);
       view.setPosition(p.x, p.y);
@@ -988,7 +988,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Pulp drop-in: a saucer beams an alien down through an atomic rift,
   // the alien coalesces, then the saucer peels away.
-  private spawnDrop(view: Phaser.GameObjects.Container, x: number, y: number): void {
+  private spawnDrop(view: Phaser.GameObjects.Container, x: number, y: number, id: number): void {
     const padY = y; // align rift/beam with the alien's actual landing line
     const W = this.scale.width;
     const H = this.scale.height;
@@ -1018,6 +1018,7 @@ export class BattleScene extends Phaser.Scene {
 
     // heads-up: the saucer arrives, hovers and charges the beam, THEN drops.
     const fire = (): void => {
+      this.battle.landAlien(id); // release: now it can move and be hit
       this.flashCircle(x, padY, 0x64ffda, 40);
       this.ringFlash(x, padY, 0x64ffda, 26);
       this.tweens.add({ targets: beam, alpha: 1, duration: 120 });

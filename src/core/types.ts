@@ -139,6 +139,8 @@ export interface AlienEntity {
   biteTimer: number;
   eating: number; // animal id being eaten, 0 if none
   stunned: number;
+  landed: boolean; // false while riding the saucer beam: no move, no damage
+  landTimer: number; // fallback auto-land seconds (headless/tests)
 }
 
 export interface ProjectileEntity {

@@ -137,6 +137,11 @@ export class Battle {
 
   private updateAliens(dt: number): void {
     for (const alien of this.aliens) {
+      if (!alien.landed) {
+        alien.landTimer -= dt;
+        if (alien.landTimer <= 0) alien.landed = true;
+        else continue; // still in the saucer: hold position, take no damage
+      }
       if (alien.stunned > 0) {
         alien.stunned -= dt;
         continue;
@@ -282,7 +287,16 @@ export class Battle {
       biteTimer: 0,
       eating: 0,
       stunned: 0,
+      landed: false,
+      landTimer: 3,
     });
+  }
+
+  // Called by the renderer when the saucer beam fires; until then the alien
+  // is held (no move, no damage) so it can't be shot while still in transit.
+  landAlien(id: number): void {
+    const a = this.aliens.find((x) => x.id === id);
+    if (a) a.landed = true;
   }
 
   private randomLanes(count: number): number[] {
@@ -335,6 +349,7 @@ export class Battle {
 
   private damageAlien(alien: AlienEntity, dmg: number): void {
     if (alien.hp <= 0) return;
+    if (!alien.landed) return; // can't be shot mid-drop
     if (alien.shield > 0) {
       const absorbed = Math.min(alien.shield, dmg);
       alien.shield -= absorbed;
