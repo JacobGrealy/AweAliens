@@ -52,11 +52,14 @@ def new():
     return img, _Zoom(img)
 
 
-def eyes(d, cx, cy, gap=9, r=5, pupil=2, look=0):
+def eyes(d, cx, cy, gap=9, r=5, pupil=2, look=0, brow=True):
     for sx in (-1, 1):
         x = cx + sx * gap
         d.ellipse([x - r, cy - r, x + r, cy + r], fill=(255, 255, 255, 255), outline=INK, width=1)
         d.ellipse([x - pupil + look, cy - pupil, x + pupil + look, cy + pupil], fill=(20, 20, 30, 255))
+        if brow:
+            # comic brow: hard angled ink stroke (determined, not kawaii)
+            d.line([x + sx * (r + 1), cy - r - 3, x - sx * (r - 1), cy - r - 1], fill=INK, width=2)
 
 
 def smile(d, cx, cy, w=10):
@@ -64,22 +67,56 @@ def smile(d, cx, cy, w=10):
 
 
 def _shade(im):
+    # Comic/poster cel shading: hard flat shadow steps, light from top-left.
     px = im.load()
     for y in range(S):
-        vf = 1.06 - 0.22 * (y / (S - 1))  # rounded: top lit, bottom shaded
         for x in range(S):
             r, g, b, a = px[x, y]
             if a == 0:
                 continue
-            dx = (x - S * 0.32) / (S * 0.55)
-            dy = (y - S * 0.26) / (S * 0.55)
-            hl = max(0.0, 1.0 - (dx * dx + dy * dy)) * 34
-            px[x, y] = (min(255, int(r * vf + hl)), min(255, int(g * vf + hl)), min(255, int(b * vf + hl)), a)
+            dsh = (x - S * 0.3) + (y - S * 0.28)
+            if dsh > S * 0.62:
+                f = 0.68
+            elif dsh > S * 0.34:
+                f = 0.85
+            else:
+                f = 1.05
+            px[x, y] = (min(255, int(r * f)), min(255, int(g * f)), min(255, int(b * f)), a)
+    return im
+
+
+def _ink(im, w=2):
+    # Bold uniform comic ink rim around the whole silhouette.
+    px = im.load()
+    mask = [[px[x, y][3] > 0 for x in range(S)] for y in range(S)]
+    ink = (30, 20, 16, 255)
+    for y in range(S):
+        for x in range(S):
+            if mask[y][x]:
+                continue
+            hit = False
+            for dy in range(-w, w + 1):
+                yy = y + dy
+                if yy < 0 or yy >= S:
+                    continue
+                row = mask[yy]
+                for dx in range(-w, w + 1):
+                    xx = x + dx
+                    if 0 <= xx < S and row[xx]:
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                px[x, y] = ink
     return im
 
 
 def save(img, name):
-    _shade(img.resize((S, S), Image.LANCZOS)).save(os.path.join(OUT, name + '.png'))
+    im = img.resize((S, S), Image.LANCZOS)
+    _shade(im)
+    _ink(im, 2)
+    im.save(os.path.join(OUT, name + '.png'))
 
 
 # ---- animals -------------------------------------------------------------
