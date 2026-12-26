@@ -546,7 +546,7 @@ export class BattleScene extends Phaser.Scene {
   private float(text: string, x: number, y: number, color = 0xffffff, size = 18, life = 900): void {
     const hex = `#${color.toString(16).padStart(6, '0')}`;
     const t = this.add
-      .text(x, y, text, { ...MONO, fontSize: `${size}px`, color: hex, fontStyle: 'bold', wordWrap: { width: 660 } })
+      .text(x, y, text, { ...DISPLAY, fontSize: `${size}px`, color: hex, wordWrap: { width: 660 } })
       .setOrigin(0.5)
       .setDepth(150);
     this.tweens.add({
@@ -870,12 +870,13 @@ export class BattleScene extends Phaser.Scene {
         rig.y = 0;
         continue;
       }
-      // march walk cycle: hop + stride sway + foot-contact squash
+      // march walk cycle: hop + stride sway + foot-contact squash + lean
       const hop = Math.abs(Math.cos(t * 7 + ph));
-      rig.rotation = Math.sin(t * 7 + ph) * 0.09;
-      rig.y = -hop * 3;
-      rig.scaleY = 1 - (1 - hop) * 0.06;
-      rig.scaleX = 1 + (1 - hop) * 0.06;
+      rig.rotation = -0.05 + Math.sin(t * 7 + ph) * 0.11;
+      rig.y = -hop * 4;
+      rig.scaleY = 1 - (1 - hop) * 0.08;
+      rig.scaleX = 1 + (1 - hop) * 0.08;
+      if (hop < 0.12 && Math.random() < 0.15) this.puff(view.x, view.y + 28, 0x9e9e9e, 1, 6);
     }
   }
 
@@ -1038,10 +1039,9 @@ export class BattleScene extends Phaser.Scene {
     const costBg = this.add.circle(-w / 2 + 18, -h / 2 + 18, 13, 0xffd700);
     const costText = this.add
       .text(-w / 2 + 18, -h / 2 + 18, String(def.cost), {
-        ...MONO,
+        ...DISPLAY,
         fontSize: '14px',
         color: '#3e2723',
-        fontStyle: 'bold',
       })
       .setOrigin(0.5);
     const icon = this.add.image(0, -12, spriteKey(cardId)).setScale(0.7);
