@@ -49,11 +49,11 @@ export const ANIMALS: Record<string, AnimalDef> = {
     rarity: 'common',
     hp: 200,
     special: 'mine',
-    armTime: 12,
+    armTime: 5,
     explosionDamage: 900,
     sprite: 'groundhog',
     almanac:
-      'Henry the Groundhog waits underground, then explodes on contact. Give him 12 seconds to arm.',
+      'Henry the Groundhog waits underground, then explodes on contact. Give him 5 seconds to arm.',
   },
   rory_rooster: {
     id: 'rory_rooster',
