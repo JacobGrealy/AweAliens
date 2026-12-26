@@ -179,7 +179,14 @@ export class Battle {
         a.produceTimer = (a.produceTimer ?? def.produce.interval) - dt;
         if (a.produceTimer <= 0) {
           const amount = Math.round(def.produce.amount * (tier?.produceMult ?? 1));
-          this.keys += amount;
+          // The monkey "finds" a Key and drops it on its own tile to be tapped up.
+          this.keyDrops.push({
+            id: this.nextId++,
+            col: a.col + 0.5,
+            row: a.row,
+            amount,
+            life: KEYS.skyDropLife,
+          });
           this.events.push({ type: 'keyProduced', amount, col: a.col, row: a.row });
           a.produceTimer = def.produce.interval;
         }
