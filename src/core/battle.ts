@@ -288,7 +288,7 @@ export class Battle {
       eating: 0,
       stunned: 0,
       landed: false,
-      landTimer: 3,
+      landTimer: 4,
     });
   }
 

@@ -1036,7 +1036,7 @@ export class BattleScene extends Phaser.Scene {
     };
     const arrive = (): void => {
       this.tweens.add({ targets: saucer, y: hoverY - 6, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      this.time.delayedCall(1500, fire);
+      this.time.delayedCall(2000, fire);
     };
 
     const roll = Math.random();

@@ -67,7 +67,7 @@ describe('battle — playing cards', () => {
     };
     const b = new Battle(enc, gas, 21);
     // let the zookie walk far enough to be on the grid (col <= 8)
-    for (let i = 0; i < 240; i++) b.tick(1 / 60); // 4s (past the land fallback)
+    for (let i = 0; i < 300; i++) b.tick(1 / 60); // 5s (past the land fallback)
     const alien = b.aliens[0];
     expect(alien).toBeDefined();
     // 900-damage gas one-shots a 185-hp Zookie; boost it so we can verify the
