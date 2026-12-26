@@ -273,7 +273,7 @@ export class Battle {
     this.aliens.push({
       id: this.nextId++,
       alienId,
-      x: GRID.cols + 0.5,
+      x: GRID.cols - 0.5,
       row,
       hp: def.hp,
       maxHp: def.hp,
