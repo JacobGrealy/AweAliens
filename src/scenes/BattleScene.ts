@@ -781,6 +781,8 @@ export class BattleScene extends Phaser.Scene {
       if (!view) {
         view = this.makeAlienView(al);
         this.alienViews.set(al.id, view);
+        const sp = this.alienXY(al);
+        this.spawnDrop(view, sp.x, sp.y);
       }
       const p = this.alienXY(al);
       view.setPosition(p.x, p.y);
@@ -913,6 +915,46 @@ export class BattleScene extends Phaser.Scene {
       duration: 200,
       ease: 'Cubic.easeIn',
       onComplete: () => view.destroy(),
+    });
+  }
+
+  // Pulp drop-in: a saucer beams an alien down through an atomic rift,
+  // the alien coalesces, then the saucer peels away.
+  private spawnDrop(view: Phaser.GameObjects.Container, x: number, y: number): void {
+    this.flashCircle(x, y, 0x64ffda, 40);
+    this.ringFlash(x, y, 0x64ffda, 26);
+    view.setScale(0);
+    view.setAlpha(0);
+    this.tweens.add({ targets: view, scale: 1, alpha: 1, duration: 420, ease: 'Back.easeOut' });
+
+    const saucer = this.add.container(x, 40).setDepth(58);
+    const beam = this.add.graphics();
+    beam.fillStyle(0x64ffda, 0.22);
+    beam.fillPoints(
+      [
+        { x: -6, y: 4 },
+        { x: 6, y: 4 },
+        { x: 18, y: y - 40 },
+        { x: -18, y: y - 40 },
+      ],
+      true,
+    );
+    saucer.add(beam);
+    const body = this.add.ellipse(0, 0, 56, 16, 0xcfd8dc).setStrokeStyle(2, 0x1b1b1b);
+    const dome = this.add.ellipse(0, -8, 26, 14, 0x80cbc4).setStrokeStyle(2, 0x1b1b1b);
+    const l1 = this.add.circle(-16, 2, 3, 0xff8a3d);
+    const l2 = this.add.circle(0, 4, 3, 0xff8a3d);
+    const l3 = this.add.circle(16, 2, 3, 0xff8a3d);
+    saucer.add([body, dome, l1, l2, l3]);
+    this.tweens.add({ targets: saucer, y: 34, duration: 500, yoyo: true, repeat: 1, ease: 'Sine.inOut' });
+    this.tweens.add({
+      targets: saucer,
+      y: -80,
+      alpha: 0,
+      duration: 450,
+      delay: 900,
+      ease: 'Cubic.easeIn',
+      onComplete: () => saucer.destroy(),
     });
   }
 
