@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { TitleScene } from './scenes/TitleScene';
 import { BattleScene } from './scenes/BattleScene';
 import { DraftScene } from './scenes/DraftScene';
 
@@ -8,7 +9,7 @@ const config: Phaser.Types.Core.GameConfig = {
   width: 720,
   height: 1560,
   backgroundColor: '#87ceeb',
-  scene: [BattleScene, DraftScene],
+  scene: [TitleScene, BattleScene, DraftScene],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
