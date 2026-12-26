@@ -179,7 +179,7 @@ def tortuga_tortoise():
 # ---- aliens --------------------------------------------------------------
 def zookie():
     img, d = new()
-    skin = (126, 200, 80, 255)
+    skin = (110, 220, 84, 255)
     d.line([32, 4, 32, 12], fill=INK, width=2)                  # antenna
     d.ellipse([28, 0, 36, 8], fill=(255, 235, 59, 255), outline=INK)
     d.ellipse([16, 48, 26, 60], fill=skin, outline=INK)         # legs
@@ -197,24 +197,24 @@ def zookie():
 
 def tinhead():
     img, d = new()
-    metal = (158, 168, 180, 255)
-    dark = (110, 120, 132, 255)
+    metal = (207, 216, 220, 255)
+    dark = (144, 164, 174, 255)
     d.line([32, 2, 32, 8], fill=INK, width=2)
     d.ellipse([28, 0, 36, 6], fill=(244, 67, 54, 255), outline=INK)
     d.rectangle([24, 50, 30, 60], fill=dark, outline=INK)       # legs
     d.rectangle([34, 50, 40, 60], fill=dark, outline=INK)
     d.rounded_rectangle([18, 40, 46, 54], 6, fill=metal, outline=INK)  # torso
     d.rounded_rectangle([14, 8, 50, 42], 8, fill=metal, outline=INK)   # box head
-    d.rectangle([20, 18, 44, 28], fill=(40, 60, 90, 255), outline=INK)  # visor
-    d.ellipse([24, 21, 28, 25], fill=(80, 220, 255, 255))
-    d.ellipse([36, 21, 40, 25], fill=(80, 220, 255, 255))
+    d.rectangle([20, 18, 44, 28], fill=(25, 35, 45, 255), outline=INK)  # visor
+    d.ellipse([24, 21, 28, 25], fill=(255, 138, 61, 255))
+    d.ellipse([36, 21, 40, 25], fill=(255, 138, 61, 255))
     d.rectangle([24, 32, 40, 36], fill=dark, outline=INK)       # mouth grill
     save(img, 'tinhead')
 
 
 def skitter_gleep():
     img, d = new()
-    body = (150, 90, 200, 255)
+    body = (201, 111, 47, 255)
     for i, y in enumerate((26, 34, 42)):                        # legs
         d.line([10, y, 20, y + 4], fill=INK, width=2)
         d.line([54, y, 44, y + 4], fill=INK, width=2)

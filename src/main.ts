@@ -18,7 +18,7 @@ const config: Phaser.Types.Core.GameConfig = {
 async function boot(): Promise<void> {
   // Load the display font before any Text renders so Phaser never falls back to monospace.
   try {
-    const face = new FontFace('LuckiestGuy', 'url(fonts/LuckiestGuy-Regular.ttf)');
+    const face = new FontFace('AlfaSlab', 'url(fonts/AlfaSlabOne-Regular.ttf)');
     await face.load();
     document.fonts.add(face);
   } catch {

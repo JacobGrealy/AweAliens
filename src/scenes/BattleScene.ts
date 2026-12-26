@@ -13,7 +13,7 @@ const CARD_W = LAYOUT.cardW;
 const CARD_H = LAYOUT.cardH;
 
 const MONO = { fontFamily: 'monospace' } as const;
-const DISPLAY = { fontFamily: '"LuckiestGuy", monospace' } as const;
+const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 
 /**
  * BattleScene — renders the headless `Battle` and forwards input.
@@ -146,70 +146,87 @@ export class BattleScene extends Phaser.Scene {
       return seed / 4294967296;
     };
 
-    // ---- sky + sun ----
+    // ---- atomic-age night sky + stars + ray-ring moon ----
     const sky = this.add.graphics().setDepth(-3);
-    sky.fillGradientStyle(0x6fc3ef, 0x6fc3ef, 0xd9f1fc, 0xd9f1fc, 1);
+    sky.fillGradientStyle(0x0b2733, 0x0b2733, 0x175a52, 0x175a52, 1);
     sky.fillRect(0, 0, W, bottom + 90);
-    sky.fillStyle(0xfff9c4, 0.3);
-    sky.fillCircle(W - 96, 62, 60);
-    sky.fillStyle(0xfff59d, 0.5);
-    sky.fillCircle(W - 96, 62, 44);
-    sky.fillStyle(0xfffde7, 1);
-    sky.fillCircle(W - 96, 62, 30);
+    for (let i = 0; i < 90; i++) {
+      const sx = rnd() * W;
+      const sy = rnd() * (lawnY - 20);
+      sky.fillStyle(0xf6e7c1, 0.4 + rnd() * 0.5);
+      sky.fillCircle(sx, sy, rnd() > 0.85 ? 2 : 1);
+    }
+    for (let i = 0; i < 6; i++) {
+      const sx = rnd() * W;
+      const sy = rnd() * (lawnY - 30);
+      sky.lineStyle(1, 0xf6e7c1, 0.8);
+      sky.lineBetween(sx - 4, sy, sx + 4, sy);
+      sky.lineBetween(sx, sy - 4, sx, sy + 4);
+    }
+    const mx = W - 46;
+    const my = 92;
+    sky.lineStyle(2, 0xf6e7c1, 0.25);
+    sky.strokeCircle(mx, my, 40);
+    sky.strokeCircle(mx, my, 52);
+    sky.fillStyle(0xf6e7c1, 0.18);
+    sky.fillCircle(mx, my, 34);
+    sky.fillStyle(0xfaf3dc, 1);
+    sky.fillCircle(mx, my, 26);
+    sky.fillStyle(0xe8dcb8, 1);
+    sky.fillCircle(mx - 7, my - 5, 5);
+    sky.fillCircle(mx + 5, my + 7, 3);
 
     // ---- distant hills ----
     const hills = this.add.graphics().setDepth(-2);
-    hills.fillStyle(0xaed581, 1);
+    hills.fillStyle(0x0d4a44, 1);
     hills.fillEllipse(110, lawnY + 6, 430, 96);
     hills.fillEllipse(580, lawnY + 8, 500, 104);
-    hills.fillStyle(0x9ccc65, 1);
+    hills.fillStyle(0x0a3a36, 1);
     hills.fillEllipse(350, lawnY + 12, 560, 92);
 
     // ---- zoo tree line (stands on the horizon behind the hedge) ----
     const trees = this.add.graphics().setDepth(-2);
     const tree = (x: number, s: number, tone: number): void => {
       const y = lawnY;
-      trees.fillStyle(0x6d4c41, 1);
+      trees.fillStyle(0x05201d, 1);
       trees.fillRect(x - 3 * s, y - 16 * s, 6 * s, 18 * s);
       trees.fillStyle(tone, 1);
       trees.fillCircle(x, y - 26 * s, 15 * s);
       trees.fillCircle(x - 10 * s, y - 18 * s, 11 * s);
       trees.fillCircle(x + 10 * s, y - 18 * s, 11 * s);
-      trees.fillStyle(0xffffff, 0.15);
+      trees.fillStyle(0xb2dfdb, 0.08);
       trees.fillCircle(x - 5 * s, y - 30 * s, 7 * s);
     };
-    tree(60, 1.1, 0x66bb6a);
-    tree(200, 0.85, 0x4caf50);
-    tree(410, 1.2, 0x66bb6a);
-    tree(600, 0.9, 0x43a047);
-    tree(695, 0.7, 0x66bb6a);
+    tree(60, 1.1, 0x0d4a44);
+    tree(200, 0.85, 0x0a3a36);
+    tree(410, 1.2, 0x0d4a44);
+    tree(600, 0.9, 0x0a3a36);
+    tree(695, 0.7, 0x0d4a44);
 
     // ---- enclosure hedge along the top edge ----
     const hedge = this.add.graphics().setDepth(-1);
-    hedge.fillStyle(0x33691e, 1);
+    hedge.fillStyle(0x062824, 1);
     hedge.fillRect(0, lawnY - 6, W, 10);
     for (let hx = 8; hx < W; hx += 26) {
       const r = 12 + ((hx * 7919) % 7);
-      hedge.fillStyle(hx % 52 === 8 ? 0x558b2f : 0x497f28, 1);
+      hedge.fillStyle(hx % 52 === 8 ? 0x0a3a36 : 0x07322d, 1);
       hedge.fillCircle(hx, lawnY - 8, r);
-      hedge.fillStyle(0xffffff, 0.1);
+      hedge.fillStyle(0xb2dfdb, 0.06);
       hedge.fillCircle(hx - 4, lawnY - 12, r * 0.4);
     }
+    // (night sky: no clouds — stars + moon carry the atmosphere)
 
-    // ---- drifting clouds ----
-    const cloud = (x: number, y: number, s: number, a: number, dur: number): void => {
-      const cc = this.add.container(x, y).setDepth(-1);
-      const cg = this.add.graphics();
-      cg.fillStyle(0xffffff, a);
-      cg.fillEllipse(0, 0, 96 * s, 34 * s);
-      cg.fillEllipse(-32 * s, 6 * s, 62 * s, 26 * s);
-      cg.fillEllipse(32 * s, 8 * s, 66 * s, 26 * s);
-      cc.add(cg);
-      this.tweens.add({ targets: cc, x: x + 160, duration: dur, repeat: -1, yoyo: true, ease: 'Sine.inOut' });
+    // ---- slow night-mist drift ----
+    const mist = (x: number, y: number, s: number, a: number, dur: number): void => {
+      const mc = this.add.container(x, y).setDepth(-1);
+      const mg = this.add.graphics();
+      mg.fillStyle(0xb2dfdb, a);
+      mg.fillEllipse(0, 0, 150 * s, 22 * s);
+      mc.add(mg);
+      this.tweens.add({ targets: mc, x: x + 160, duration: dur, repeat: -1, yoyo: true, ease: 'Sine.inOut' });
     };
-    cloud(110, 44, 1, 0.9, 26000);
-    cloud(420, 66, 0.8, 0.75, 34000);
-    cloud(260, 30, 0.6, 0.6, 42000);
+    mist(140, 46, 1, 0.06, 30000);
+    mist(430, 70, 0.8, 0.05, 38000);
 
     // ---- lawn: mowed lane stripes + per-cell jitter + scatter ----
     const g = this.add.graphics().setDepth(0);
@@ -221,14 +238,14 @@ export class BattleScene extends Phaser.Scene {
       for (let row = 0; row < GRID.rows; row++) {
         const x = lawnX + row * laneW;
         const y = bottom - (col + 1) * cellH;
-        g.fillStyle((col + row) % 2 === 0 ? 0x8bc34a : 0x79ae43, 1);
+        g.fillStyle((col + row) % 2 === 0 ? 0x35a077 : 0x256f52, 1);
         g.fillRect(x, y, laneW, cellH);
-        g.fillGradientStyle(0xffffff, 0xffffff, 0x1b5e20, 0x1b5e20, 0.05, 0.05, 0.06, 0.06);
+        g.fillGradientStyle(0xb2dfdb, 0xb2dfdb, 0x062824, 0x062824, 0.05, 0.05, 0.08, 0.08);
         g.fillRect(x, y, laneW, cellH);
       }
     }
     // slot seams so the grid reads clearly
-    g.lineStyle(2, 0x2e5d1c, 0.22);
+    g.lineStyle(2, 0x64ffda, 0.1);
     for (let col = 0; col <= GRID.cols; col++) {
       const y = bottom - col * cellH;
       g.lineBetween(lawnX, y, lawnX + lawnW, y);
@@ -249,35 +266,35 @@ export class BattleScene extends Phaser.Scene {
       const y = lawnY + rnd() * lawnH;
       const t = rnd();
       if (t < 0.55) {
-        g.fillStyle(0x33691e, 0.12);
+        g.fillStyle(0x14453c, 0.12);
         g.fillRect(x, y, 2, 4);
       } else if (t < 0.78) {
-        g.fillStyle(0xdcedc8, 0.5);
+        g.fillStyle(0xb2dfdb, 0.5);
         g.fillCircle(x, y, 1.5);
       } else if (0.92 > t) {
-        g.lineStyle(2, 0x558b2f, 0.75);
+        g.lineStyle(2, 0x3fa083, 0.75);
         g.lineBetween(x, y, x - 3, y - 6);
         g.lineBetween(x, y, x, y - 8);
         g.lineBetween(x, y, x + 3, y - 6);
       } else {
-        g.fillStyle(rnd() > 0.5 ? 0xfff176 : 0xf48fb1, 0.9);
+        g.fillStyle(rnd() > 0.5 ? 0xff8a3d : 0xf6e7c1, 0.9);
         g.fillCircle(x, y, 3);
         g.fillStyle(0xffffff, 0.85);
         g.fillCircle(x, y, 1.2);
       }
     }
-    g.lineStyle(4, 0x33691e, 0.45);
+    g.lineStyle(4, 0x062824, 0.6);
     g.strokeRect(lawnX, lawnY, lawnW, lawnH);
-    g.fillStyle(0x1b5e20, 0.12);
+    g.fillStyle(0x000000, 0.25);
     g.fillRect(lawnX, lawnY, lawnW, 24);
 
     // Back Wall — a rickety zoo fence across the bottom edge.
     const wallH = 36;
     const wallW = GRID.rows * cellW;
     const cx = this.scale.width / 2;
-    this.add.rectangle(cx, bottom + wallH / 2, wallW, wallH, 0x8d6e63).setDepth(90);
+    this.add.rectangle(cx, bottom + wallH / 2, wallW, wallH, 0x263238).setDepth(90);
     const wg = this.add.graphics().setDepth(91);
-    wg.lineStyle(3, 0x5d4037, 1);
+    wg.lineStyle(3, 0x90a4ae, 1);
     for (let i = 0; i <= GRID.rows * 2; i++) {
       const x = lawnX + (i * wallW) / (GRID.rows * 2);
       wg.lineBetween(x, bottom, x, bottom + wallH);
@@ -299,35 +316,35 @@ export class BattleScene extends Phaser.Scene {
   private buildHUD(): void {
     // Wooden hand tray so the bottom of the screen reads as a surface, not void.
     const tray = this.add.graphics().setDepth(5);
-    tray.fillStyle(0x4e342e, 0.95);
+    tray.fillStyle(0x241a14, 0.97);
     tray.fillRoundedRect(0, 1282, this.scale.width, this.scale.height - 1282, { tl: 26, tr: 26, bl: 0, br: 0 });
-    tray.fillStyle(0x6d4c41, 0.95);
+    tray.fillStyle(0xf6e7c1, 0.95);
     tray.fillRoundedRect(0, 1282, this.scale.width, 16, { tl: 16, tr: 16, bl: 0, br: 0 });
-    tray.fillStyle(0x3e2723, 0.6);
+    tray.fillStyle(0xff8a3d, 0.8);
     tray.fillRect(0, 1298, this.scale.width, 3);
 
     const panel = this.add.graphics().setDepth(99);
-    panel.fillStyle(0x1b2631, 0.72);
+    panel.fillStyle(0xf6e7c1, 0.95);
     panel.fillRoundedRect(8, 8, 168, 48, 12);
     panel.fillRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
-    panel.lineStyle(2, 0xffffff, 0.16);
+    panel.lineStyle(2, 0x1b1b1b, 0.9);
     panel.strokeRoundedRect(8, 8, 168, 48, 12);
     panel.strokeRoundedRect(this.scale.width - 248, 8, 240, 48, 12);
-    panel.fillStyle(0x1b2631, 0.62);
+    panel.fillStyle(0xf6e7c1, 0.9);
     panel.fillRoundedRect(this.scale.width / 2 - 305, 54, 610, 28, 14);
     this.keysText = this.add
-      .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#ffd700' })
+      .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#b3541e' })
       .setOrigin(0, 0)
       .setDepth(100);
     this.waveText = this.add
-      .text(this.scale.width - 16, 18, 'Get ready…', { ...DISPLAY, fontSize: '20px', color: '#ffffff' })
+      .text(this.scale.width - 16, 18, 'Get ready…', { ...DISPLAY, fontSize: '20px', color: '#263238' })
       .setOrigin(1, 0)
       .setDepth(100);
     this.add
       .text(this.scale.width / 2, 56, 'tap card → tap lane · tap 2 identical neighbors to merge', {
         ...MONO,
         fontSize: '13px',
-        color: '#e0e0e0',
+        color: '#3e2723',
       })
       .setOrigin(0.5, 0)
       .setDepth(100);
@@ -339,15 +356,15 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(100);
     this.add.rectangle(LAYOUT.lawnX + 130, stripY, 150, 12, 0x1b2631).setDepth(100);
     this.drawFill = this.add
-      .rectangle(LAYOUT.lawnX + 55, stripY, 150, 12, 0x29b6f6)
+      .rectangle(LAYOUT.lawnX + 55, stripY, 150, 12, 0x64ffda)
       .setOrigin(0, 0.5)
       .setDepth(101);
     this.drawLabel = this.add
-      .text(LAYOUT.lawnX + 215, stripY, '', { ...MONO, fontSize: '11px', color: '#b0bec5' })
+      .text(LAYOUT.lawnX + 215, stripY, '', { ...MONO, fontSize: '11px', color: '#d7ccc8' })
       .setOrigin(0, 0.5)
       .setDepth(100);
     this.deckText = this.add
-      .text(this.scale.width - 16, stripY, '', { ...MONO, fontSize: '13px', color: '#ffffff' })
+      .text(this.scale.width - 16, stripY, '', { ...MONO, fontSize: '13px', color: '#f6e7c1' })
       .setOrigin(1, 0.5)
       .setDepth(100);
   }

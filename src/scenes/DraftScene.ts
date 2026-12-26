@@ -6,7 +6,7 @@ import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import { zoneName } from '../config/zones';
 
 const MONO = { fontFamily: 'monospace' } as const;
-const DISPLAY = { fontFamily: '"LuckiestGuy", monospace' } as const;
+const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 
 /**
  * DraftScene — between encounters: pick 1 of 3 cards to ADD to the deck,
