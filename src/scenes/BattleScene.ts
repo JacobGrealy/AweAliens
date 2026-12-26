@@ -334,7 +334,7 @@ export class BattleScene extends Phaser.Scene {
     // one landing pad per lane
     for (let row = 0; row < GRID.rows; row++) {
       const px = lawnX + row * cellW + cellW / 2;
-      const py = lawnY + cellH * 0.5;
+      const py = lawnY; // pad sits exactly on the alien spawn line
       lz.fillStyle(0x64ffda, 0.12);
       lz.fillEllipse(px, py, 64, 26);
       lz.lineStyle(2, 0x64ffda, 0.55);
@@ -970,7 +970,7 @@ export class BattleScene extends Phaser.Scene {
   // Pulp drop-in: a saucer beams an alien down through an atomic rift,
   // the alien coalesces, then the saucer peels away.
   private spawnDrop(view: Phaser.GameObjects.Container, x: number, y: number): void {
-    const padY = y + LAYOUT.cellH * 0.5;
+    const padY = y; // align rift/beam with the alien's actual landing line
     this.flashCircle(x, padY, 0x64ffda, 40);
     this.ringFlash(x, padY, 0x64ffda, 26);
     view.setScale(0);
