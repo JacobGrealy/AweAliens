@@ -179,16 +179,25 @@ export class Battle {
         a.produceTimer = (a.produceTimer ?? def.produce.interval) - dt;
         if (a.produceTimer <= 0) {
           const amount = Math.round(def.produce.amount * (tier?.produceMult ?? 1));
-          // The monkey "finds" a Key and drops it on its own tile to be tapped up.
-          this.keyDrops.push({
-            id: this.nextId++,
-            col: a.col + 0.5,
-            row: a.row,
-            amount,
-            life: KEYS.skyDropLife,
-          });
-          this.events.push({ type: 'keyProduced', amount, col: a.col, row: a.row });
-          a.produceTimer = def.produce.interval;
+          // Don't stack a second found-Key on a tile that already has one.
+          const occupied = this.keyDrops.some(
+            (k) => k.row === a.row && Math.floor(k.col) === a.col,
+          );
+          if (occupied) {
+            a.produceTimer = 1; // retry soon once the tile is cleared
+          } else {
+            // The monkey "finds" a Key and drops it on its own tile; it never
+            // expires, it just blocks further spawns until collected.
+            this.keyDrops.push({
+              id: this.nextId++,
+              col: a.col + 0.5,
+              row: a.row,
+              amount,
+              life: Infinity,
+            });
+            this.events.push({ type: 'keyProduced', amount, col: a.col, row: a.row });
+            a.produceTimer = def.produce.interval;
+          }
         }
       }
 
