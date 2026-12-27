@@ -53,10 +53,10 @@ describe('run map integration', () => {
 
   it('rejects non-adjacent picks and accepts edges', () => {
     const r = mk();
-    const cur = r.currentNode;
-    const bad = r.map.nodes.find((n) => !cur.edges.includes(n.id))!;
+    const reach = r.reachableNodes();
+    const good = reach[0];
+    const bad = r.map.nodes.find((n) => n.row === 1)!;
     expect(r.chooseNode(bad.id)).toBe(false);
-    const good = r.map.nodes.find((n) => cur.edges.includes(n.id))!;
     expect(r.chooseNode(good.id)).toBe(true);
     expect(r.map.currentId).toBe(good.id);
     expect(r.pendingNodeType).toBe(good.type);

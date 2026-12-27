@@ -84,11 +84,13 @@ export function generateMap(seed: number, rows: number, extraBattles: number, we
     }
   }
 
-  return { rows, nodes, startId: rowNodes[0][0].id, currentId: rowNodes[0][0].id };
+  return { rows, nodes, startId: rowNodes[0][0].id, currentId: -1 };
 }
 
-/** Nodes reachable from the player's current position (next row along edges). */
+/** Nodes reachable from the player's current position (row 0 from the entry,
+ *  otherwise the next row along edges). */
 export function reachable(map: MapState): MapNode[] {
+  if (map.currentId < 0) return map.nodes.filter((n) => n.row === 0);
   const cur = map.nodes.find((n) => n.id === map.currentId);
   if (!cur) return [];
   return cur.edges.map((id) => map.nodes.find((n) => n.id === id)!).filter(Boolean);

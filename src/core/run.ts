@@ -63,8 +63,12 @@ export class Run {
 
   /** Move the player along a map edge; returns false if not adjacent. */
   chooseNode(id: number): boolean {
-    const cur = this.currentNode;
-    if (!cur.edges.includes(id)) return false;
+    if (this.map.currentId < 0) {
+      const ok = this.map.nodes.some((n) => n.row === 0 && n.id === id);
+      if (!ok) return false;
+    } else if (!this.currentNode.edges.includes(id)) {
+      return false;
+    }
     this.map.currentId = id;
     this.pendingNodeType = this.map.nodes.find((n) => n.id === id)!.type;
     return true;

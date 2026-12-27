@@ -65,7 +65,7 @@ export class TitleScene extends Phaser.Scene {
     this.input.once('pointerdown', () => {
       unlockAudio();
       this.game.registry.set('run', null);
-      this.scene.start('Battle');
+      this.scene.start('Map');
     });
   }
 }

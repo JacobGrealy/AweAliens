@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import type { MapNode, NodeType } from '../core/mapgen';
+import { Run } from '../core/run';
+import { runEncounters, runDraftPool } from '../config/zones';
+import { deckToList, STARTER_DECK } from '../config/deck';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const MONO = { fontFamily: 'monospace' } as const;
@@ -32,7 +35,16 @@ export class MapScene extends Phaser.Scene {
   }
 
   create(): void {
-    const run = this.game.registry.get('run') as import('../core/run').Run;
+    let run = this.game.registry.get('run') as Run | undefined;
+    if (!run || run.status !== 'playing') {
+      run = new Run(
+        runEncounters(),
+        deckToList(STARTER_DECK),
+        Math.floor(Math.random() * 0xffffffff),
+        runDraftPool(),
+      );
+      this.game.registry.set('run', run);
+    }
     const { width: W, height: H } = this.scale;
 
     // parchment paper
