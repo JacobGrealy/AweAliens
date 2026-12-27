@@ -148,9 +148,8 @@ export function restBG(g, w, h) {
   shadow(g, w - 120, 204, 150, 8, 0.3);
   g.lineStyle(3, 0x1b1b1b, 1); g.lineBetween(w / 2, 0, w / 2, 96);
   shadow(g, w / 2, 420, 260, 40, 0.25);
-  g.fillStyle(0xffd700, 0.13);
-  g.fillTriangle(w / 2 - 16, 140, w / 2 + 16, 140, w / 2 + 130, 420);
-  g.fillTriangle(w / 2 - 16, 140, w / 2 + 16, 140, w / 2 - 130, 420);
+  glow(g, w / 2, 300, 170, 0xffd700, 0.06);
+  g.fillStyle(0xffd700, 0.08); g.fillEllipse(w / 2, 420, 260, 60);
   g.fillStyle(0xff8a3d, 1); g.fillRect(w / 2 - 16, 96, 32, 44);
   g.fillStyle(0xffd700, 0.9); g.fillRect(w / 2 - 8, 104, 16, 28);
   glow(g, w / 2, 118, 60, 0xffd700, 0.22);
@@ -196,9 +195,8 @@ export function lockerBG(g, w, h) {
   for (let y = 40; y < h; y += 48) g.lineBetween(0, y, w, y);
   g.fillStyle(0x455a64, 1);
   for (let y = 60; y < h; y += 96) for (let x = 30; x < w; x += 120) g.fillCircle(x, y, 3);
-  g.fillStyle(0xffd700, 0.12);
-  g.fillTriangle(w / 2 - 20, 40, w / 2 + 20, 40, w / 2 + 200, 430);
-  g.fillTriangle(w / 2 - 20, 40, w / 2 + 20, 40, w / 2 - 200, 430);
+  g.fillStyle(0xffd700, 0.07); g.fillEllipse(w / 2, 440, 320, 70);
+  glow(g, w / 2, 240, 180, 0xffd700, 0.05);
   shadow(g, w / 2, 470, 300, 30, 0.25);
   g.fillStyle(0x455a64, 1); g.fillRect(w / 2 - 26, 28, 52, 14);
   glow(g, w / 2, 46, 44, 0xffd700, 0.28);
