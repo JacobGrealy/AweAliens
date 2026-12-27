@@ -75,11 +75,20 @@ export class ShopScene extends NodeScene {
     const rng = new RNG((run.seed ^ (run.battlesFought * 131 + ++run.shopVisits * 9771)) >>> 0);
 
     this.add.text(W / 2, 90, 'CONCESSION STAND', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
-    this.keysText = this.add
-      .text(W / 2, 150, `Keys on hand: ${run.keys}`, { ...MONO, fontSize: '20px', color: '#b3541e' })
+    this.add
+      .text(W / 2, 148, '🦝 Rascal runs this stand — hot dogs, cold brew, and questionable science', {
+        ...MONO,
+        fontSize: '15px',
+        color: '#6d4c41',
+        wordWrap: { width: W - 60 },
+      })
       .setOrigin(0.5)
       .setDepth(2);
-    this.add.text(W / 2, 210, 'CARDS ON OFFER', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    this.keysText = this.add
+      .text(W / 2, 200, `Keys on hand: ${run.keys}`, { ...MONO, fontSize: '20px', color: '#b3541e' })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.add.text(W / 2, 250, 'TRAINING MANUALS (cards)', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
 
     const pool = runDraftPool();
     const offers: string[] = [];
@@ -95,7 +104,7 @@ export class ShopScene extends NodeScene {
     const avail = ARTIFACTS.filter((a) => !run.artifacts.includes(a.id));
     const artOffers: ArtifactDef[] = [];
     while (artOffers.length < 2 && avail.length) artOffers.push(avail.splice(rng.int(0, avail.length - 1), 1)[0]);
-    this.add.text(W / 2, 620, 'ARTIFACTS (passive)', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, 620, 'STAND SPECIALS (artifacts)', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
     const aw = 250;
     let ax = W / 2 - (artOffers.length * aw + (artOffers.length - 1) * 40) / 2 + aw / 2;
     for (const a of artOffers) {
@@ -250,9 +259,9 @@ export class StarterScene extends NodeScene {
     const { width: W } = this.scale;
     const run = this.run;
     const rng = new RNG((run.seed ^ 0x5eed5701) >>> 0);
-    this.add.text(W / 2, 120, 'CHOOSE YOUR STARTER', { ...DISPLAY, fontSize: '40px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, 120, "KEEPER'S LOCKER", { ...DISPLAY, fontSize: '40px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
     this.add
-      .text(W / 2, 180, 'one keepsake for the road — pick one', { ...MONO, fontSize: '18px', color: '#6d4c41' })
+      .text(W / 2, 180, 'sign in — grab something that sounds useful', { ...MONO, fontSize: '18px', color: '#6d4c41' })
       .setOrigin(0.5)
       .setDepth(2);
     const avail = [...ARTIFACTS];
@@ -290,8 +299,8 @@ export class TreasureScene extends NodeScene {
     super.create();
     const { width: W } = this.scale;
     this.opened = false;
-    this.add.text(W / 2, 120, 'SUPPLY CRATE', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
-    this.add.text(W / 2, 180, 'leftover zoo supplies — one artifact inside', { ...MONO, fontSize: '18px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, 120, 'LOST & FOUND', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, 180, 'salvage from the bin — one keepsake inside', { ...MONO, fontSize: '18px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
     const result = this.add
       .text(W / 2, 380, '', { ...DISPLAY, fontSize: '26px', color: '#b3541e' })
       .setOrigin(0.5)

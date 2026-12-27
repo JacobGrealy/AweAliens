@@ -63,7 +63,7 @@ export class Run {
     this.map = generateMap(
       (this.seed ^ 0x51ed270b) >>> 0,
       MAP_ROWS,
-      Math.max(0, encounters.length - 2),
+      encounters.length, // row 0 is the starter node; every fight lives in rows 1..n-2
       MAP_WEIGHTS,
     );
   }

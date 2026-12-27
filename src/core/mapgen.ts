@@ -1,6 +1,6 @@
 import { RNG } from './rng';
 
-export type NodeType = 'battle' | 'elite' | 'shop' | 'rest' | 'treasure' | 'boss';
+export type NodeType = 'battle' | 'elite' | 'shop' | 'rest' | 'treasure' | 'boss' | 'starter';
 
 export interface MapNode {
   id: number;
@@ -68,7 +68,7 @@ export function generateMap(seed: number, rows: number, extraBattles: number, we
   middle.forEach((n, i) => {
     n.type = types[i];
   });
-  rowNodes[0][0].type = 'battle';
+  rowNodes[0][0].type = 'starter';
   rowNodes[rows - 1][0].type = 'boss';
 
   // Edges: guarantee every next-row node has a parent and every parent a child.

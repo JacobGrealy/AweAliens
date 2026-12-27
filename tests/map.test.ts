@@ -19,10 +19,10 @@ describe('mapgen', () => {
     expect(m.rows).toBe(MAP_ROWS);
     const first = m.nodes.find((n) => n.row === 0)!;
     const last = m.nodes.find((n) => n.row === MAP_ROWS - 1)!;
-    expect(first.type).toBe('battle');
+    expect(first.type).toBe('starter');
     expect(last.type).toBe('boss');
     const battles = m.nodes.filter((n) => n.type === 'battle' || n.type === 'elite').length;
-    expect(battles).toBe(1 + 4);
+    expect(battles).toBe(4);
     expect(m.nodes.filter((n) => n.type === 'boss').length).toBe(1);
   });
 

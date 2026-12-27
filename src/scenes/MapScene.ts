@@ -14,14 +14,16 @@ const GLYPH: Record<NodeType, string> = {
   rest: '🛠️',
   treasure: '🎁',
   boss: '👑',
+  starter: '🔒',
 };
 const LABEL: Record<NodeType, string> = {
   battle: 'FIGHT',
   elite: 'ELITE',
   shop: 'SHOP',
   rest: 'REST',
-  treasure: 'TREASURE',
+  treasure: 'LOST+FOUND',
   boss: 'BOSS',
+  starter: 'LOCKER',
 };
 
 /**
@@ -128,6 +130,7 @@ export class MapScene extends Phaser.Scene {
 
   private go(type: NodeType): void {
     if (type === 'battle' || type === 'elite' || type === 'boss') this.scene.start('Battle');
+    else if (type === 'starter') this.scene.start('Starter');
     else if (type === 'shop') this.scene.start('Shop');
     else if (type === 'rest') this.scene.start('Rest');
     else this.scene.start('Treasure');

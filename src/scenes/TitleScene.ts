@@ -1,8 +1,5 @@
 import Phaser from 'phaser';
 import { unlockAudio } from '../audio/sfx';
-import { Run } from '../core/run';
-import { runEncounters, runDraftPool } from '../config/zones';
-import { deckToList, STARTER_DECK } from '../config/deck';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const INK = { stroke: '#1b1b1b', strokeThickness: 8 } as const;
@@ -67,14 +64,8 @@ export class TitleScene extends Phaser.Scene {
 
     this.input.once('pointerdown', () => {
       unlockAudio();
-      const run = new Run(
-        runEncounters(),
-        deckToList(STARTER_DECK),
-        Math.floor(Math.random() * 0xffffffff),
-        runDraftPool(),
-      );
-      this.game.registry.set('run', run);
-      this.scene.start('Starter');
+      this.game.registry.set('run', null);
+      this.scene.start('Map');
     });
   }
 }
