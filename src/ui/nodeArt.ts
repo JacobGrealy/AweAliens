@@ -207,6 +207,18 @@ export function shopBG(s: Phaser.Scene, w: number, h: number): void {
   // perspective pavement + foreground frame
   perspFloor(g, w, h, h - 120, 0x37474f, 0x263238);
   frameSilhouettes(g, w, h);
+  // near field: counter edge right under the camera + awning valance
+  const f = s.add.graphics().setDepth(6);
+  vBands(f, 0, h - 150, w, 150, 0x4e342e, 0x2e1d15, 5);
+  f.fillStyle(0x8d6e63, 1);
+  f.fillRect(0, h - 156, w, 8);
+  f.lineStyle(2, 0x2e1d15, 0.8);
+  for (let x = 0; x < w; x += 90) f.lineBetween(x, h - 150, x, h);
+  for (let x = 0; x < w; x += 80) {
+    f.fillStyle((x / 80) % 2 ? 0x8e2f2a : 0xd9d2c0, 1);
+    f.fillRect(x, 0, 80, 44);
+    f.fillTriangle(x, 44, x + 80, 44, x + 40, 66);
+  }
 }
 
 /** Keeper's break room. */
@@ -296,6 +308,21 @@ export function restBG(s: Phaser.Scene, w: number, h: number): void {
   // perspective floor + foreground frame
   perspFloor(g, w, h, h - 90, 0x4e342e, 0x3e2723);
   frameSilhouettes(g, w, h);
+  // near field: lantern by the camera + bench edge under the camera
+  const f = s.add.graphics().setDepth(6);
+  glow(f, 90, 90, 90, 0xffd700, 0.3);
+  f.lineStyle(3, 0x1b1b1b, 1);
+  f.lineBetween(90, 0, 90, 60);
+  f.fillStyle(0xff8a3d, 1);
+  f.fillRect(74, 60, 32, 44);
+  f.fillStyle(0xffd700, 0.9);
+  f.fillRect(82, 68, 16, 28);
+  vBands(f, 0, h - 130, w, 130, 0x6d4c41, 0x3e2723, 5);
+  f.lineStyle(3, 0x3e2723, 0.9);
+  f.lineBetween(0, h - 100, w, h - 100);
+  f.lineBetween(0, h - 60, w, h - 60);
+  f.fillStyle(0x9fd8cb, 1);
+  f.fillRect(w - 120, h - 160, 26, 30);
 }
 
 /** Keeper locker bank. */
@@ -360,6 +387,14 @@ export function lockerBG(s: Phaser.Scene, w: number, h: number): void {
   g.fillStyle(0xf5f0e1, 0.9);
   g.fillRect(66, h - 88, 48, 10);
   frameSilhouettes(g, w, h);
+  // near field: neighboring locker sides + bench under the camera
+  const f = s.add.graphics().setDepth(6);
+  f.fillStyle(0x10181c, 0.95);
+  f.fillRect(0, 0, 40, h);
+  f.fillRect(w - 40, 0, 40, h);
+  vBands(f, 0, h - 110, w, 110, 0x5d4037, 0x33231a, 4);
+  f.lineStyle(3, 0x33231a, 0.9);
+  f.lineBetween(0, h - 80, w, h - 80);
 }
 
 /** Lost & found storeroom. */
@@ -421,6 +456,14 @@ export function lostFoundBG(s: Phaser.Scene, w: number, h: number): void {
   g.fillStyle(0xffffff, 0.12);
   for (let i = 0; i < 14; i++) g.fillCircle(((i * 61) % w), 200 + ((i * 97) % (h - 300)), 2);
   frameSilhouettes(g, w, h);
+  // near field: crate at the camera + bulb overhead
+  const f = s.add.graphics().setDepth(6);
+  crate(f, -20, h - 240, 200, 240, 0x8d6e63);
+  f.lineStyle(3, 0x1b1b1b, 1);
+  f.lineBetween(w - 70, 0, w - 70, 70);
+  glow(f, w - 70, 90, 60, 0xffd700, 0.35);
+  f.fillStyle(0xffd700, 1);
+  f.fillCircle(w - 70, 90, 14);
 }
 
 /** The zoo-guide map surface: aged paper, stains, folds, border, compass, legend. */
