@@ -9,6 +9,7 @@ import { ANIMALS } from '../config/animals';
 import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import type { AnimalEntity, AlienEntity } from '../core/types';
 import { sfx, unlockAudio } from '../audio/sfx';
+import { ARTIFACTS } from '../config/artifacts';
 
 const CARD_W = LAYOUT.cardW;
 const CARD_H = LAYOUT.cardH;
@@ -616,7 +617,15 @@ export class BattleScene extends Phaser.Scene {
         case 'won': {
           sfx.won();
           this.run.keys += this.battle.keys; // bank leftover Keys for shops
-          if (this.run.pendingNodeType === 'elite') this.run.keys += 25; // elite bounty
+          if (this.run.pendingNodeType === 'elite') {
+            this.run.keys += 25; // elite bounty
+            const unowned = ARTIFACTS.filter((a) => !this.run.artifacts.includes(a.id));
+            if (unowned.length) {
+              const a = unowned[Math.floor(Math.random() * unowned.length)];
+              this.run.addArtifact(a.id);
+              this.float(`ARTIFACT: ${a.name}`, this.scale.width / 2, 500, 0xffd700, 26, 2200);
+            }
+          }
           const needsDraft = this.run.recordWin(this.battle.wallHp);
           if (needsDraft) {
             this.scene.start('Draft');
