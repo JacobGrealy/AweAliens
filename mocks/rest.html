@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock — Keeper's Rest</title>
+<style>html,body{margin:0;height:100%;background:#0b0b0d;display:flex;align-items:center;justify-content:center}canvas{height:100vh;width:auto}</style>
+</head>
+<body>
+<canvas id="c" width="720" height="1560"></canvas>
+<script type="module">
+import { CGraphics } from './shim.js';
+import { restBG } from './art.js';
+const g = new CGraphics(document.getElementById('c').getContext('2d'));
+const W = 720, H = 1560;
+restBG(g, W, H);
+g.fillStyle(0xff8a3d, 0.9);
+g.fillRect(150, 352, 420, 56);
+g.fillRect(150, 442, 420, 56);
+// thin-grid zone
+g.fillStyle(0xf5f0e1, 0.85);
+for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) g.fillRect(60 + c * 124, 640 + r * 146, 110, 130);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock — Keeper's Locker</title>
+<style>html,body{margin:0;height:100%;background:#0b0b0d;display:flex;align-items:center;justify-content:center}canvas{height:100vh;width:auto}</style>
+</head>
+<body>
+<canvas id="c" width="720" height="1560"></canvas>
+<script type="module">
+import { CGraphics } from './shim.js';
+import { lockerBG } from './art.js';
+const g = new CGraphics(document.getElementById('c').getContext('2d'));
+const W = 720, H = 1560;
+lockerBG(g, W, H);
+// the three keepsake picks sit in the open doors
+g.fillStyle(0xf5f0e1, 0.85);
+for (const x of [50, 265, 480]) g.fillRect(x, 440, 190, 240);
+</script>
+</body>
+</html>
