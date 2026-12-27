@@ -3,6 +3,7 @@ import type { MapNode, NodeType } from '../core/mapgen';
 import { Run } from '../core/run';
 import { runEncounters, runDraftPool } from '../config/zones';
 import { deckToList, STARTER_DECK } from '../config/deck';
+import { mapBG } from '../ui/nodeArt';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const MONO = { fontFamily: 'monospace' } as const;
@@ -49,13 +50,8 @@ export class MapScene extends Phaser.Scene {
     }
     const { width: W, height: H } = this.scale;
 
-    // parchment paper
-    this.add.rectangle(W / 2, H / 2, W, H, 0xf2e8d5).setDepth(0);
-    const border = this.add.graphics().setDepth(1);
-    border.lineStyle(6, 0x4e342e, 1);
-    border.strokeRect(14, 14, W - 28, H - 28);
-    border.lineStyle(2, 0x4e342e, 0.5);
-    border.strokeRect(24, 24, W - 48, H - 48);
+    // aged zoo-guide paper: stains, folds, border, compass, legend
+    mapBG(this, W, H);
 
     this.add.text(W / 2, 70, 'ZOO MAP', { ...DISPLAY, fontSize: '52px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
     this.add

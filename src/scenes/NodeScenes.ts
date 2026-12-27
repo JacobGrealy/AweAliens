@@ -5,6 +5,7 @@ import { getCardDef } from '../config/registry';
 import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import { ARTIFACTS, type ArtifactDef } from '../config/artifacts';
 import { RNG } from '../core/rng';
+import { shopBG, restBG, lockerBG, lostFoundBG } from '../ui/nodeArt';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const MONO = { fontFamily: 'monospace' } as const;
@@ -38,124 +39,6 @@ abstract class NodeScene extends Phaser.Scene {
   create(): void {
     this.run = this.game.registry.get('run') as Run;
   }
-}
-
-/** Diegetic: Rascal's outdoor concession stall — awning, shelf of jars, counter. */
-function shopBG(s: Phaser.Scene, w: number, h: number): void {
-  const g = s.add.graphics().setDepth(0);
-  g.fillStyle(0x14283c, 1);
-  g.fillRect(0, 0, w, h);
-  g.fillStyle(0x5d4037, 1);
-  g.fillRect(0, 170, w, h - 170);
-  g.lineStyle(2, 0x4e342e, 0.7);
-  for (let y = 210; y < h; y += 56) g.lineBetween(0, y, w, y);
-  for (let x = 0; x < w; x += 60) {
-    const col = (x / 60) % 2 ? 0xf5f0e1 : 0xd8433b;
-    g.fillStyle(col, 1);
-    g.fillRect(x, 0, 60, 100);
-    g.fillTriangle(x, 100, x + 60, 100, x + 30, 132);
-  }
-  g.fillStyle(0xffd700, 0.95);
-  for (let x = 30; x < w; x += 70) g.fillCircle(x, 150, 6);
-  g.fillStyle(0x6d4c41, 1);
-  g.fillRect(0, h - 250, w, 130);
-  g.fillStyle(0xf5f0e1, 1);
-  g.fillRect(0, h - 258, w, 10);
-  g.lineStyle(2, 0x4e342e, 0.6);
-  for (let x = 40; x < w; x += 80) g.lineBetween(x, h - 248, x, h - 122);
-  // Rascal the raccoon peeking over the counter
-  g.fillStyle(0x9e9e9e, 1);
-  g.fillCircle(96, h - 286, 30);
-  g.fillTriangle(74, h - 306, 88, h - 322, 96, h - 300);
-  g.fillTriangle(118, h - 306, 104, h - 322, 96, h - 300);
-  g.fillStyle(0x212121, 1);
-  g.fillRect(76, h - 296, 40, 14);
-  g.fillStyle(0xffd700, 1);
-  g.fillCircle(86, h - 290, 4);
-  g.fillCircle(106, h - 290, 4);
-}
-
-/** Diegetic: keeper's break room — plank wall, lantern glow, bench, pegboard. */
-function restBG(s: Phaser.Scene, w: number, h: number): void {
-  const g = s.add.graphics().setDepth(0);
-  g.fillStyle(0x3e2723, 1);
-  g.fillRect(0, 0, w, h);
-  g.lineStyle(2, 0x4e342e, 0.7);
-  for (let y = 60; y < h; y += 64) g.lineBetween(0, y, w, y);
-  g.fillStyle(0xffd700, 0.16);
-  g.fillCircle(w / 2, 150, 110);
-  g.lineStyle(3, 0x1b1b1b, 1);
-  g.lineBetween(w / 2, 0, w / 2, 110);
-  g.fillStyle(0xff8a3d, 1);
-  g.fillRect(w / 2 - 16, 110, 32, 44);
-  g.fillStyle(0x5d4037, 1);
-  g.fillRect(50, 240, 170, 130);
-  g.lineStyle(4, 0x9e9e9e, 0.9);
-  g.lineBetween(80, 260, 80, 340);
-  g.lineBetween(120, 260, 150, 300);
-  g.lineBetween(160, 260, 160, 330);
-  g.fillStyle(0x6d4c41, 1);
-  g.fillRect(w / 2 - 170, h - 200, 340, 34);
-  g.fillStyle(0x4e342e, 1);
-  g.fillRect(w / 2 - 150, h - 166, 26, 60);
-  g.fillRect(w / 2 + 124, h - 166, 26, 60);
-  g.fillStyle(0x37474f, 1);
-  g.fillRect(w - 190, h - 150, 150, 40);
-}
-
-/** Diegetic: a bank of keeper lockers — the three offers sit in open doors. */
-function lockerBG(s: Phaser.Scene, w: number, h: number): void {
-  const g = s.add.graphics().setDepth(0);
-  g.fillStyle(0x263238, 1);
-  g.fillRect(0, 0, w, h);
-  g.lineStyle(2, 0x1b1b1b, 0.6);
-  for (let y = 40; y < h; y += 48) g.lineBetween(0, y, w, y);
-  const cw = 190;
-  const gap = 25;
-  const x0 = w / 2 - ((3 * cw + 2 * gap) / 2) + cw / 2;
-  for (let i = 0; i < 3; i++) {
-    const x = x0 + i * (cw + gap);
-    g.fillStyle(i === 1 ? 0x455a64 : 0x37474f, 1);
-    g.fillRect(x - cw / 2 - 8, 430, cw + 16, 260);
-    g.lineStyle(4, 0x1b1b1b, 1);
-    g.strokeRect(x - cw / 2 - 8, 430, cw + 16, 260);
-    g.lineStyle(3, 0x1b1b1b, 0.8);
-    for (let v = 0; v < 3; v++) g.lineBetween(x - 30, 450 + v * 14, x + 30, 450 + v * 14);
-    g.fillStyle(0xffd700, 1);
-    g.fillRect(x + cw / 2 - 6, 550, 10, 26);
-    g.fillStyle(0xf5f0e1, 1);
-    g.fillRect(x - 24, 660, 48, 20);
-  }
-  g.fillStyle(0x5d4037, 1);
-  g.fillRect(0, h - 120, w, 120);
-}
-
-/** Diegetic: the lost & found storeroom — shelved crates, floor pile, stray hat. */
-function lostFoundBG(s: Phaser.Scene, w: number, h: number): void {
-  const g = s.add.graphics().setDepth(0);
-  g.fillStyle(0x37474f, 1);
-  g.fillRect(0, 0, w, h);
-  g.lineStyle(2, 0x263238, 0.8);
-  for (let y = 50; y < h; y += 52) g.lineBetween(0, y, w, y);
-  for (const sy of [250, 340]) {
-    g.fillStyle(0x4e342e, 1);
-    g.fillRect(30, sy, w - 60, 10);
-    for (let i = 0; i < 5; i++) {
-      const bw = 60 + ((i * 37) % 40);
-      g.fillStyle(i % 2 ? 0x8d6e63 : 0x6d4c41, 1);
-      g.fillRect(50 + i * ((w - 120) / 5), sy - 40, bw, 40);
-    }
-  }
-  g.lineStyle(3, 0x1b1b1b, 1);
-  g.lineBetween(w / 2 - 120, 0, w / 2 - 120, 60);
-  g.lineBetween(w / 2 + 120, 0, w / 2 + 120, 60);
-  g.fillStyle(0x8d6e63, 1);
-  g.fillRect(40, h - 160, 120, 90);
-  g.fillRect(90, h - 220, 90, 60);
-  g.fillStyle(0x6d4c41, 1);
-  g.fillRect(w - 160, h - 150, 120, 80);
-  g.fillStyle(0xd8433b, 1);
-  g.fillCircle(w - 90, h - 170, 18);
 }
 
 interface Offer {
