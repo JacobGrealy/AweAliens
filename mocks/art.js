@@ -1,6 +1,8 @@
-// Scene backdrop art ported from src/ui/nodeArt.ts for the standalone mocks.
-// Each function takes a Graphics-like object + design size (720x1560) and paints
-// the full layered scene (backdrop, midground, near-field) onto one canvas.
+// Scene backdrop art for the standalone mocks — 80s ANALOGUE sci-fi pass:
+// chunky beige/gray plastic + riveted metal, CRTs with scanlines, physical
+// buttons/switches/gauges, indicator lamps, caged lamps, portholes, grated
+// floors, and a scanline+vignette grade over everything.
+// Each fn takes a Graphics-like object + design size (720x1560).
 
 const lerp = (a, b, t) => a + (b - a) * t;
 function mix(c1, c2, t) {
@@ -15,270 +17,251 @@ export function vBands(g, x, y, w, h, top, bottom, n = 10) {
 }
 export function glow(g, x, y, r, color, alpha = 0.22) { g.fillStyle(color, alpha); g.fillCircle(x, y, r); }
 export function shadow(g, x, y, w, h, alpha = 0.3) { g.fillStyle(0x000000, alpha); g.fillEllipse(x, y, w, h); }
-export function perspFloor(g, w, h, yTop, base, seam) {
-  vBands(g, 0, yTop, w, h - yTop, mix(base, 0x000000, 0.35), base, 6);
-  g.lineStyle(2, seam, 0.7);
-  const vpx = w / 2;
-  for (let i = -3; i <= 3; i++) g.lineBetween(vpx + i * (w / 6), h, vpx + i * (w / 24), yTop);
-  for (let k = 1; k <= 3; k++) {
-    const t = k / 4;
-    const y = yTop + (h - yTop) * t * t;
-    g.lineBetween(lerp(0, w, t * 0.4), y, lerp(w, 0, t * 0.4), y);
+
+// --- analogue-sci-fi kit ---
+export function scanlines(g, w, h) {
+  g.fillStyle(0x000000, 0.1);
+  for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2);
+}
+export function vignette(g, w, h) {
+  for (let i = 0; i < 6; i++) {
+    const a = 0.06 * ((6 - i) / 6);
+    const t = i * 16;
+    g.fillStyle(0x000000, a);
+    g.fillRect(0, 0, t, h); g.fillRect(w - t, 0, t, h);
+    g.fillRect(0, 0, w, t); g.fillRect(0, h - t, w, t);
   }
 }
-export function frameSilhouettes(g, w, h) {
-  g.fillStyle(0x0d0d10, 0.9);
-  g.fillRect(0, 0, 26, h); g.fillRect(w - 26, 0, 26, h);
-  g.fillTriangle(0, 0, 90, 0, 0, 120);
-  g.fillTriangle(w, 0, w - 90, 0, w, 120);
+export function panel(g, x, y, w, h, base) {
+  g.fillStyle(base, 1); g.fillRect(x, y, w, h);
+  g.fillStyle(0xffffff, 0.12); g.fillRect(x, y, w, 4);
+  g.fillStyle(0x000000, 0.25); g.fillRect(x, y + h - 4, w, 4);
+  g.fillStyle(0x000000, 0.4);
+  g.fillCircle(x + 9, y + 9, 3); g.fillCircle(x + w - 9, y + 9, 3);
+  g.fillCircle(x + 9, y + h - 9, 3); g.fillCircle(x + w - 9, y + h - 9, 3);
 }
-export function stars(g, w, hTop, n) {
+export function crt(g, x, y, w, h, phos) {
+  g.fillStyle(0x2a2a2e, 1); g.fillRect(x - 10, y - 10, w + 20, h + 20);
+  g.fillStyle(0x101418, 1); g.fillRect(x, y, w, h);
+  g.fillStyle(phos, 0.85);
+  for (let i = 0; i < 4; i++) g.fillRect(x + 12, y + 12 + i * (h / 5), w * 0.5 - (i % 2) * 24, 5);
+  g.fillStyle(0x000000, 0.25);
+  for (let yy = y; yy < y + h; yy += 4) g.fillRect(x, yy, w, 2);
+  glow(g, x + w / 2, y + h / 2, w * 0.8, phos, 0.1);
+}
+export function lampStrip(g, x, y, n, colors) {
+  g.fillStyle(0x2a2a2e, 1); g.fillRect(x - 8, y - 8, n * 24 + 16, 24);
+  for (let i = 0; i < n; i++) {
+    const c = colors[i % colors.length];
+    glow(g, x + i * 24 + 8, y + 4, 11, c, 0.35);
+    g.fillStyle(c, 1); g.fillCircle(x + i * 24 + 8, y + 4, 5);
+  }
+}
+export function gauge(g, x, y, r) {
+  g.fillStyle(0xd8cdb8, 1); g.fillCircle(x, y, r);
+  g.fillStyle(0x101418, 1); g.fillCircle(x, y, r - 4);
+  g.lineStyle(3, 0xffb000, 1); g.lineBetween(x, y, x + r - 8, y - r + 8);
+  g.fillStyle(0xffb000, 1); g.fillCircle(x, y, 3);
+}
+export function buttons(g, x, y, n, on) {
+  for (let i = 0; i < n; i++) {
+    const lit = on.includes(i);
+    g.fillStyle(0x2a2a2e, 1); g.fillRect(x + i * 26 - 3, y - 3, 22, 22);
+    g.fillStyle(lit ? 0xffb000 : 0x8a8f98, 1); g.fillRect(x + i * 26, y, 16, 16);
+    if (lit) glow(g, x + i * 26 + 8, y + 8, 14, 0xffb000, 0.3);
+  }
+}
+export function porthole(g, x, y, r) {
+  g.fillStyle(0x8a8f98, 1); g.fillCircle(x, y, r + 8);
+  g.fillStyle(0x5b6068, 1); g.fillCircle(x, y, r + 4);
+  g.fillStyle(0x06121c, 1); g.fillCircle(x, y, r);
   g.fillStyle(0xffffff, 0.85);
-  for (let i = 0; i < n; i++) g.fillCircle((i * 97) % w, 14 + ((i * 53) % hTop), 1.6);
+  for (let i = 0; i < 10; i++) g.fillCircle(x + ((i * 53) % (2 * r)) - r, y + ((i * 37) % (2 * r)) - r, 1.5);
+  g.fillStyle(0xd8433b, 1); g.fillCircle(x + r * 0.3, y - r * 0.2, r * 0.35);
+  g.lineStyle(3, 0xffb000, 0.8); g.strokeCircle(x + r * 0.3, y - r * 0.2, r * 0.5);
+  g.lineStyle(4, 0x8a8f98, 1); g.strokeCircle(x, y, r);
 }
-export function plankWall(g, x, y, w, h, base, line, step = 56) {
-  vBands(g, x, y, w, h, mix(base, 0x000000, 0.3), base, 8);
-  g.lineStyle(2, line, 0.7);
-  for (let yy = y + step; yy < y + h; yy += step) g.lineBetween(x, yy, x + w, yy);
-  g.lineStyle(1, line, 0.4);
-  for (let i = 0; i < 14; i++) { const yy = y + (((i * 89) % h) + 6); const xx = x + ((i * 137) % (w - 120)); g.lineBetween(xx, yy, xx + 90, yy); }
-  g.fillStyle(line, 0.9);
-  for (let i = 0; i < 6; i++) g.fillCircle(x + ((i * 137) % w), y + ((i * 211) % h), 4);
+export function grateFloor(g, w, h, yTop, base) {
+  vBands(g, 0, yTop, w, h - yTop, mix(base, 0x000000, 0.4), base, 6);
+  g.lineStyle(2, 0x000000, 0.5);
+  for (let y = yTop + 14; y < h; y += 18) g.lineBetween(0, y, w, y);
+  g.lineStyle(2, mix(base, 0xffffff, 0.2), 0.4);
+  for (let x = 0; x < w; x += 60) g.lineBetween(x, yTop, x - 30, h);
 }
-export function crate(g, x, y, w, h, color) {
-  g.fillStyle(color, 1); g.fillRect(x, y, w, h);
-  g.fillStyle(0xffffff, 0.08); g.fillRect(x, y, w, h * 0.3);
-  g.lineStyle(2, 0x1b1b1b, 0.65); g.strokeRect(x, y, w, h);
-  g.lineBetween(x, y + h / 2, x + w, y + h / 2);
-  g.lineBetween(x + w / 2, y, x + w / 2, y + h);
-  g.fillStyle(0xf5f0e1, 0.9); g.fillRect(x + w / 2 - 11, y + 6, 22, 9);
-}
-export function jar(g, x, y, r, body) {
-  g.fillStyle(body, 0.92); g.fillCircle(x, y, r);
-  g.fillStyle(0x4e342e, 1); g.fillRect(x - r * 0.7, y - r - 4, r * 1.4, 5);
-  g.fillStyle(0xffffff, 0.5); g.fillCircle(x - r * 0.3, y - r * 0.3, r * 0.3);
-}
-export function rascal(g, x, y) {
-  glow(g, x, y, 46, 0xffd700, 0.12);
-  shadow(g, x, y + 34, 70, 16, 0.35);
-  g.fillStyle(0x9e9e9e, 1);
-  g.fillCircle(x, y, 30);
-  g.fillTriangle(x - 22, y - 20, x - 8, y - 36, x, y - 14);
-  g.fillTriangle(x + 22, y - 20, x + 8, y - 36, x, y - 14);
-  g.fillStyle(0x212121, 1); g.fillRect(x - 20, y - 10, 40, 14);
-  g.fillStyle(0xffd700, 1); g.fillCircle(x - 10, y - 4, 4); g.fillCircle(x + 10, y - 4, 4);
-  g.fillStyle(0x212121, 1); g.fillCircle(x, y + 8, 4);
-  g.fillStyle(0xf5f0e1, 1); g.fillRect(x - 16, y - 46, 32, 12); g.fillTriangle(x - 16, y - 46, x + 16, y - 46, x, y - 62);
-  g.fillStyle(0x757575, 1); g.fillCircle(x - 26, y + 26, 9); g.fillCircle(x + 26, y + 26, 9);
+export function pipeTop(g, w) {
+  g.fillStyle(0x6b6f76, 1); g.fillRect(0, 0, w, 44);
+  g.fillStyle(0xffffff, 0.12); g.fillRect(0, 0, w, 6);
+  g.fillStyle(0x000000, 0.3); g.fillRect(0, 40, w, 6);
+  g.lineStyle(3, 0x4a4e55, 1);
+  for (let x = 40; x < w; x += 120) g.lineBetween(x, 0, x, 44);
 }
 
+// --- scenes ---
 export function shopBG(g, w, h) {
-  vBands(g, 0, 0, w, 200, 0x06121c, 0x14465a, 8);
-  stars(g, w, 150, 40);
-  glow(g, w - 70, 70, 46, 0xf5f0e1, 0.3);
-  g.fillStyle(0xf5f0e1, 1); g.fillCircle(w - 70, 70, 24);
-  g.fillStyle(0xd9cfae, 0.5); g.fillCircle(w - 78, 64, 6); g.fillCircle(w - 62, 78, 4);
-  g.lineStyle(2, 0xf5f0e1, 0.5); g.strokeCircle(w - 70, 70, 33);
-  plankWall(g, 0, 170, w, h - 170, 0x5d4037, 0x4e342e, 56);
-  glow(g, w / 2, 300, 220, 0xffb74d, 0.1);
-  g.fillStyle(0x000000, 0.35); g.fillRect(0, 132, w, 26);
-  for (let x = 0; x < w; x += 60) {
-    const col = (x / 60) % 2 ? 0xf5f0e1 : 0xd8433b;
-    g.fillStyle(col, 1); g.fillRect(x, 0, 60, 100);
-    g.fillStyle(0x000000, 0.12); g.fillRect(x + 44, 0, 16, 100);
-    g.fillTriangle(x, 100, x + 60, 100, x + 30, 132);
-  }
-  g.lineStyle(3, 0x1b1b1b, 0.8); g.lineBetween(0, 100, w, 100);
-  g.lineStyle(2, 0x1b1b1b, 0.9);
-  g.beginPath(); g.moveTo(0, 146);
-  for (let x = 0; x <= w; x += 32) g.lineTo(x, 150 + Math.sin(x / 90) * 6);
-  g.strokePath();
-  for (let x = 24; x < w; x += 64) {
-    const y = 152 + Math.sin(x / 90) * 6;
-    glow(g, x, y, 12, 0xffd700, 0.3);
-    g.fillStyle(0xffd700, 1); g.fillCircle(x, y, 5);
-  }
-  shadow(g, w / 2, 316, w - 80, 12, 0.3);
-  g.fillStyle(0x4e342e, 1); g.fillRect(36, 300, w - 72, 10);
-  jar(g, 90, 282, 14, 0xffd700); jar(g, 140, 284, 12, 0x9fd8cb); jar(g, 185, 282, 14, 0xd8433b);
-  shadow(g, w - 105, 302, 96, 10, 0.3);
-  g.fillStyle(0xd8433b, 1); g.fillRect(w - 150, 240, 90, 60);
-  g.fillStyle(0x9fd8cb, 0.45); g.fillRect(w - 142, 248, 74, 36);
-  g.fillStyle(0xfff8e1, 1);
-  for (let i = 0; i < 8; i++) g.fillCircle(w - 134 + (i % 4) * 18, 262 + Math.floor(i / 4) * 12, 5);
-  shadow(g, 85, 296, 96, 8, 0.3);
-  g.fillStyle(0x263238, 1); g.fillRect(40, 236, 90, 58);
-  g.lineStyle(2, 0xf5f0e1, 0.7);
-  for (let i = 0; i < 3; i++) g.lineBetween(50, 250 + i * 14, 120, 250 + i * 14);
-  g.fillStyle(0x8d6e63, 1); g.fillRect(0, h - 258, w, 12);
-  vBands(g, 0, h - 246, w, 118, 0x6d4c41, 0x4e342e, 6);
-  glow(g, w / 2, h - 250, 180, 0xffb74d, 0.12);
-  g.lineStyle(2, 0x4e342e, 0.6);
-  for (let x = 40; x < w; x += 80) g.strokeRect(x, h - 240, 60, 100);
-  shadow(g, w - 100, h - 256, 60, 8, 0.3);
-  g.fillStyle(0xd8433b, 1); g.fillTriangle(w - 120, h - 258, w - 80, h - 258, w - 88, h - 300);
-  g.fillStyle(0xfff8e1, 1);
-  for (let i = 0; i < 5; i++) g.fillCircle(w - 112 + i * 7, h - 302 - (i % 2) * 6, 6);
-  shadow(g, w - 47, h - 256, 34, 6, 0.3);
-  g.fillStyle(0x9fd8cb, 1); g.fillRect(w - 60, h - 296, 26, 38);
-  rascal(g, 96, h - 286);
-  perspFloor(g, w, h, h - 120, 0x37474f, 0x263238);
-  frameSilhouettes(g, w, h);
-  // near field
-  vBands(g, 0, h - 150, w, 150, 0x4e342e, 0x2e1d15, 5);
-  g.fillStyle(0x8d6e63, 1); g.fillRect(0, h - 156, w, 8);
-  g.lineStyle(2, 0x2e1d15, 0.8);
-  for (let x = 0; x < w; x += 90) g.lineBetween(x, h - 150, x, h);
-  for (let x = 0; x < w; x += 80) {
-    g.fillStyle((x / 80) % 2 ? 0x8e2f2a : 0xd9d2c0, 1);
-    g.fillRect(x, 0, 80, 44);
-    g.fillTriangle(x, 44, x + 80, 44, x + 40, 66);
-  }
+  vBands(g, 0, 0, w, h, 0x0a1220, 0x16324a, 8);
+  // beige plastic wall panels with seams + screws
+  g.fillStyle(0xcfc4ae, 1); g.fillRect(0, 120, w, h - 120);
+  g.lineStyle(3, 0xa89b82, 1);
+  for (let x = 160; x < w; x += 160) g.lineBetween(x, 120, x, h);
+  for (let y = 240; y < h; y += 140) g.lineBetween(0, y, w, y);
+  g.fillStyle(0x8a8f98, 1);
+  for (let x = 80; x < w; x += 160) for (let y = 180; y < h; y += 140) g.fillCircle(x, y, 4);
+  porthole(g, w - 110, 190, 60);
+  crt(g, 60, 200, 240, 130, 0xffb000);
+  lampStrip(g, 60, 360, 8, [0xff4040, 0xffb000, 0x35e0c8]);
+  // snack-o-matic: glass box + reels + amber glow
+  glow(g, 150, 520, 90, 0xffb000, 0.15);
+  g.fillStyle(0x2a2a2e, 1); g.fillRect(90, 450, 130, 130);
+  g.fillStyle(0x35e0c8, 0.25); g.fillRect(100, 460, 110, 80);
+  g.fillStyle(0xd8cdb8, 1); g.fillCircle(130, 500, 22); g.fillCircle(180, 500, 22);
+  g.fillStyle(0x2a2a2e, 1); g.fillCircle(130, 500, 6); g.fillCircle(180, 500, 6);
+  // console counter: metal top + plastic front with buttons/switches/gauge
+  g.fillStyle(0x9aa0a8, 1); g.fillRect(0, h - 420, w, 16);
+  panel(g, 0, h - 404, w, 264, 0xcfc4ae);
+  buttons(g, 60, h - 360, 6, [0, 2, 5]);
+  gauge(g, w - 110, h - 340, 34);
+  g.fillStyle(0x2a2a2e, 1); g.fillRect(60, h - 300, 220, 40);
+  g.fillStyle(0x8a8f98, 1);
+  for (let i = 0; i < 4; i++) { g.fillRect(80 + i * 52, h - 292, 10, 24); g.fillStyle(0xd8cdb8, 1); g.fillCircle(85 + i * 52, h - 292 + (i % 2 ? 6 : 18), 6); g.fillStyle(0x8a8f98, 1); }
+  glow(g, w / 2, h - 404, 220, 0xffb000, 0.08);
+  // vendor (raccoon) in a bubble helmet
+  g.fillStyle(0x9e9e9e, 1); g.fillCircle(96, h - 470, 30);
+  g.fillStyle(0x212121, 1); g.fillRect(76, h - 480, 40, 14);
+  g.fillStyle(0xffd700, 1); g.fillCircle(86, h - 474, 4); g.fillCircle(106, h - 474, 4);
+  g.fillStyle(0x35e0c8, 0.18); g.fillCircle(96, h - 470, 44);
+  g.lineStyle(3, 0x8a8f98, 1); g.strokeCircle(96, h - 470, 44);
+  grateFloor(g, w, h, h - 140, 0x5b6068);
+  // near field: console lip + overhead pipe
+  pipeTop(g, w);
+  panel(g, 0, h - 130, w, 130, 0xb8ad97);
+  buttons(g, 40, h - 90, 10, [1, 4, 7, 9]);
+  scanlines(g, w, h);
+  vignette(g, w, h);
 }
 
 export function restBG(g, w, h) {
-  plankWall(g, 0, 0, w, h, 0x3e2723, 0x4e342e, 64);
-  glow(g, w / 2, 300, 260, 0xffb74d, 0.12);
-  vBands(g, w - 190, 90, 140, 110, 0x06121c, 0x14465a, 5);
-  g.fillStyle(0xf5f0e1, 1); g.fillCircle(w - 90, 120, 14);
-  glow(g, w - 90, 120, 26, 0xf5f0e1, 0.25);
-  g.fillStyle(0xffffff, 0.8); g.fillCircle(w - 160, 110, 2); g.fillCircle(w - 150, 170, 2);
-  g.lineStyle(4, 0x1b1b1b, 1); g.strokeRect(w - 190, 90, 140, 110);
-  g.lineBetween(w - 120, 90, w - 120, 200); g.lineBetween(w - 190, 145, w - 50, 145);
-  shadow(g, w - 120, 204, 150, 8, 0.3);
-  g.lineStyle(3, 0x1b1b1b, 1); g.lineBetween(w / 2, 0, w / 2, 96);
-  shadow(g, w / 2, 420, 260, 40, 0.25);
-  glow(g, w / 2, 300, 170, 0xffd700, 0.06);
-  g.fillStyle(0xffd700, 0.08); g.fillEllipse(w / 2, 420, 260, 60);
-  g.fillStyle(0xff8a3d, 1); g.fillRect(w / 2 - 16, 96, 32, 44);
-  g.fillStyle(0xffd700, 0.9); g.fillRect(w / 2 - 8, 104, 16, 28);
-  glow(g, w / 2, 118, 60, 0xffd700, 0.22);
-  shadow(g, 136, 384, 190, 10, 0.3);
-  g.fillStyle(0x5d4037, 1); g.fillRect(46, 240, 180, 140);
-  g.lineStyle(3, 0x1b1b1b, 0.6); g.strokeRect(46, 240, 180, 140);
-  g.lineStyle(5, 0x9e9e9e, 0.95);
-  g.lineBetween(76, 262, 76, 350); g.strokeCircle(76, 262, 10);
-  g.lineBetween(120, 262, 120, 320); g.lineBetween(108, 262, 132, 262);
-  g.lineBetween(165, 262, 165, 340); g.strokeCircle(165, 340, 12);
-  shadow(g, w - 115, 394, 120, 8, 0.3);
-  g.fillStyle(0xf5f0e1, 1); g.fillRect(w - 170, 250, 110, 140);
-  g.lineStyle(3, 0x1b1b1b, 0.8); g.strokeRect(w - 170, 250, 110, 140);
-  g.fillStyle(0xd8433b, 1); g.fillTriangle(w - 115, 270, w - 95, 320, w - 135, 320);
-  g.lineStyle(2, 0x263238, 0.8); g.lineBetween(w - 158, 340, w - 72, 340); g.lineBetween(w - 158, 356, w - 72, 356);
-  shadow(g, w / 2, h - 158, 350, 14, 0.35);
-  vBands(g, w / 2 - 170, h - 200, 340, 34, 0x7a5a4a, 0x6d4c41, 3);
-  g.lineStyle(2, 0x4e342e, 0.8); g.lineBetween(w / 2 - 170, h - 186, w / 2 + 170, h - 186);
-  g.fillStyle(0x4e342e, 1); g.fillRect(w / 2 - 150, h - 166, 26, 60); g.fillRect(w / 2 + 124, h - 166, 26, 60);
-  shadow(g, w / 2 - 30, h - 200, 26, 6, 0.3);
-  g.fillStyle(0x9fd8cb, 1); g.fillRect(w / 2 - 40, h - 222, 20, 22);
-  shadow(g, w / 2 + 90, h - 200, 66, 6, 0.3);
-  g.fillStyle(0xd8433b, 1); g.fillRect(w / 2 + 60, h - 226, 60, 26);
-  g.lineStyle(3, 0x1b1b1b, 0.8); g.strokeRect(w / 2 + 60, h - 226, 60, 26);
-  shadow(g, w - 120, h - 104, 170, 12, 0.35);
-  g.fillStyle(0x37474f, 1); g.fillRect(w - 200, h - 150, 160, 44);
-  g.fillStyle(0x9fd8cb, 0.8); g.fillRect(w - 200, h - 150, 60, 44);
-  perspFloor(g, w, h, h - 90, 0x4e342e, 0x3e2723);
-  frameSilhouettes(g, w, h);
-  // near field
-  glow(g, 90, 90, 90, 0xffd700, 0.3);
-  g.lineStyle(3, 0x1b1b1b, 1); g.lineBetween(90, 0, 90, 60);
-  g.fillStyle(0xff8a3d, 1); g.fillRect(74, 60, 32, 44);
-  g.fillStyle(0xffd700, 0.9); g.fillRect(82, 68, 16, 28);
-  vBands(g, 0, h - 130, w, 130, 0x6d4c41, 0x3e2723, 5);
-  g.lineStyle(3, 0x3e2723, 0.9); g.lineBetween(0, h - 100, w, h - 100); g.lineBetween(0, h - 60, w, h - 60);
-  g.fillStyle(0x9fd8cb, 1); g.fillRect(w - 120, h - 160, 26, 30);
+  g.fillStyle(0xb8b2a6, 1); g.fillRect(0, 0, w, h);
+  g.lineStyle(3, 0x948e82, 1);
+  for (let y = 160; y < h; y += 150) g.lineBetween(0, y, w, y);
+  g.fillStyle(0x8a8f98, 1);
+  for (let x = 90; x < w; x += 180) g.fillCircle(x, 80, 4);
+  porthole(g, 130, 220, 70);
+  crt(g, w - 260, 180, 200, 120, 0x35e0c8);
+  gauge(g, 120, 420, 30); gauge(g, 190, 420, 30);
+  // caged hanging lamp + warm pool
+  g.lineStyle(3, 0x2a2a2e, 1); g.lineBetween(w / 2, 0, w / 2, 90);
+  glow(g, w / 2, 130, 90, 0xffb000, 0.25);
+  g.fillStyle(0xffb000, 1); g.fillCircle(w / 2, 130, 16);
+  g.lineStyle(2, 0x2a2a2e, 0.9);
+  for (let a = 0; a < 6; a++) g.lineBetween(w / 2 - 24 + a * 10, 100, w / 2 - 24 + a * 10, 160);
+  g.fillStyle(0xffb000, 0.08); g.fillEllipse(w / 2, 460, 300, 70);
+  // tool rack (magnetic strip)
+  panel(g, 60, 560, 220, 120, 0x8a8f98);
+  g.lineStyle(5, 0xd8cdb8, 0.95);
+  g.lineBetween(100, 580, 100, 660); g.strokeCircle(100, 580, 9);
+  g.lineBetween(150, 580, 150, 640); g.lineBetween(138, 580, 162, 580);
+  g.lineBetween(210, 580, 210, 650); g.strokeCircle(210, 650, 11);
+  // metal bench + cot
+  panel(g, w / 2 - 180, h - 320, 360, 40, 0x9aa0a8);
+  g.fillStyle(0x6b6f76, 1); g.fillRect(w / 2 - 160, h - 280, 26, 70); g.fillRect(w / 2 + 134, h - 280, 26, 70);
+  panel(g, w - 220, h - 240, 180, 60, 0x6b6f76);
+  g.fillStyle(0x35e0c8, 0.5); g.fillRect(w - 220, h - 240, 70, 60);
+  grateFloor(g, w, h, h - 160, 0x5b6068);
+  pipeTop(g, w);
+  panel(g, 0, h - 130, w, 130, 0xa8a296);
+  buttons(g, 500, h - 90, 6, [2, 5]);
+  scanlines(g, w, h);
+  vignette(g, w, h);
 }
 
 export function lockerBG(g, w, h) {
-  vBands(g, 0, 0, w, h, 0x1b262c, 0x37474f, 8);
-  g.lineStyle(2, 0x1b1b1b, 0.6);
-  for (let y = 40; y < h; y += 48) g.lineBetween(0, y, w, y);
-  g.fillStyle(0x455a64, 1);
-  for (let y = 60; y < h; y += 96) for (let x = 30; x < w; x += 120) g.fillCircle(x, y, 3);
-  g.fillStyle(0xffd700, 0.07); g.fillEllipse(w / 2, 440, 320, 70);
-  glow(g, w / 2, 240, 180, 0xffd700, 0.05);
-  shadow(g, w / 2, 470, 300, 30, 0.25);
-  g.fillStyle(0x455a64, 1); g.fillRect(w / 2 - 26, 28, 52, 14);
-  glow(g, w / 2, 46, 44, 0xffd700, 0.28);
+  vBands(g, 0, 0, w, h, 0x3a3f46, 0x565c64, 8);
+  g.lineStyle(3, 0x2a2e34, 1);
+  for (let x = 120; x < w; x += 120) g.lineBetween(x, 0, x, h);
+  g.fillStyle(0x6b6f76, 1);
+  for (let y = 60; y < h; y += 120) for (let x = 60; x < w; x += 120) g.fillCircle(x, y, 4);
+  // overhead strip light + pool
+  g.fillStyle(0xd8cdb8, 1); g.fillRect(w / 2 - 120, 30, 240, 16);
+  glow(g, w / 2, 60, 120, 0xfff2cc, 0.25);
+  g.fillStyle(0xfff2cc, 0.08); g.fillEllipse(w / 2, 470, 340, 80);
   const cw = 190, gap = 25;
   const x0 = w / 2 - ((3 * cw + 2 * gap) / 2) + cw / 2;
   for (let i = 0; i < 3; i++) {
     const x = x0 + i * (cw + gap);
     const open = i === 1;
-    g.fillStyle(0x1b262c, 1); g.fillRect(x - cw / 2 - 8, 430, 10, 260);
-    g.fillStyle(open ? 0x10181c : 0x37474f, 1); g.fillRect(x - cw / 2 + 2, 430, cw + 6, 260);
-    g.lineStyle(4, 0x1b1b1b, 1); g.strokeRect(x - cw / 2 - 8, 430, cw + 16, 260);
-    if (open) {
-      glow(g, x, 560, 95, 0xffd700, 0.2);
-      g.lineStyle(3, 0x8d6e63, 1); g.lineBetween(x - 20, 440, x - 20, 500); g.strokeCircle(x - 20, 508, 8);
-    } else {
-      g.lineStyle(3, 0x1b1b1b, 0.8);
-      for (let v = 0; v < 3; v++) g.lineBetween(x - 30, 450 + v * 14, x + 30, 450 + v * 14);
-      if (i === 2) {
-        shadow(g, x + 28, 502, 46, 6, 0.25);
-        g.fillStyle(0xf5f0e1, 0.95); g.fillRect(x + 8, 470, 40, 30);
-        g.lineStyle(2, 0x263238, 0.7); g.lineBetween(x + 14, 480, x + 42, 480); g.lineBetween(x + 14, 490, x + 42, 490);
-      }
-    }
-    g.fillStyle(0xffd700, 1); g.fillRect(x + cw / 2 - 6, 550, 10, 26);
-    g.fillStyle(0xf5f0e1, 1); g.fillRect(x - 24, 660, 48, 20);
+    panel(g, x - cw / 2 - 8, 430, cw + 16, 260, open ? 0x2a2e34 : 0xcfc4ae);
+    // slot vents
+    g.fillStyle(0x2a2a2e, 0.8);
+    if (!open) for (let v = 0; v < 4; v++) g.fillRect(x - 34, 460 + v * 16, 68, 6);
+    else { glow(g, x, 560, 95, 0x35e0c8, 0.2); g.lineStyle(3, 0x8a8f98, 1); g.lineBetween(x - 20, 450, x - 20, 510); g.strokeCircle(x - 20, 518, 8); }
+    // wheel handle + indicator + plate
+    g.lineStyle(5, 0x8a8f98, 1); g.strokeCircle(x + cw / 2 - 30, 560, 16);
+    g.lineBetween(x + cw / 2 - 46, 560, x + cw / 2 - 14, 560);
+    const lampC = open ? 0x35e0c8 : 0xff4040;
+    glow(g, x - cw / 2 + 26, 470, 12, lampC, 0.4);
+    g.fillStyle(lampC, 1); g.fillCircle(x - cw / 2 + 26, 470, 5);
+    g.fillStyle(0x2a2a2e, 1); g.fillRect(x - 26, 650, 52, 22);
+    g.fillStyle(0xffb000, 0.9); g.fillRect(x - 20, 656, 40, 10);
   }
-  perspFloor(g, w, h, h - 120, 0x5d4037, 0x3e2723);
-  shadow(g, 90, h - 74, 70, 8, 0.3);
-  g.fillStyle(0x8d6e63, 1); g.fillRect(60, h - 90, 60, 14);
-  g.fillStyle(0xf5f0e1, 0.9); g.fillRect(66, h - 88, 48, 10);
-  frameSilhouettes(g, w, h);
-  // near field
-  g.fillStyle(0x10181c, 0.95); g.fillRect(0, 0, 40, h); g.fillRect(w - 40, 0, 40, h);
-  vBands(g, 0, h - 110, w, 110, 0x5d4037, 0x33231a, 4);
-  g.lineStyle(3, 0x33231a, 0.9); g.lineBetween(0, h - 80, w, h - 80);
+  grateFloor(g, w, h, h - 140, 0x565c64);
+  pipeTop(g, w);
+  panel(g, 0, h - 120, w, 120, 0x8a8f98);
+  g.lineStyle(3, 0x6b6f76, 1);
+  for (let x = 0; x < w; x += 90) g.lineBetween(x, h - 120, x, h);
+  scanlines(g, w, h);
+  vignette(g, w, h);
 }
 
 export function lostFoundBG(g, w, h) {
-  vBands(g, 0, 0, w, h, 0x263238, 0x455a64, 8);
-  g.lineStyle(2, 0x263238, 0.8);
-  for (let y = 50; y < h; y += 52) g.lineBetween(0, y, w, y);
-  glow(g, w / 2 + 190, 200, 200, 0xffd700, 0.08);
-  for (const sy of [250, 350]) {
-    shadow(g, w / 2, sy + 14, w - 60, 10, 0.3);
-    g.fillStyle(0x4e342e, 1); g.fillRect(26, sy, w - 52, 10);
+  vBands(g, 0, 0, w, h, 0x2a2e34, 0x4a505a, 8);
+  g.lineStyle(3, 0x1f2329, 1);
+  for (let y = 60; y < h; y += 90) g.lineBetween(0, y, w, y);
+  glow(g, w / 2 + 190, 200, 200, 0xffb000, 0.07);
+  // steel racks with canisters + hex crates
+  for (const sy of [300, 420]) {
+    g.fillStyle(0x6b6f76, 1); g.fillRect(26, sy, w - 52, 12);
+    g.fillStyle(0x000000, 0.3); g.fillRect(26, sy + 12, w - 52, 6);
     for (let i = 0; i < 5; i++) {
-      const bw = 56 + ((i * 37) % 44);
-      const col = i % 2 ? 0x8d6e63 : 0x6d4c41;
       const bx = 46 + i * ((w - 110) / 5);
-      shadow(g, bx + bw / 2, sy + 2, bw, 6, 0.3);
-      crate(g, bx, sy - 44, bw, 44, col);
-      g.lineStyle(2, 0xf5f0e1, 0.7); g.lineBetween(bx + bw / 2, sy - 44, bx + bw / 2 + 10, sy - 58);
-      g.fillStyle(0xf5f0e1, 0.9); g.fillRect(bx + bw / 2 + 8, sy - 62, 14, 8);
+      if (i % 2) {
+        g.fillStyle(0x8a8f98, 1); g.fillRect(bx, sy - 60, 50, 60);
+        g.fillStyle(0x35e0c8, 0.7); g.fillRect(bx, sy - 44, 50, 8);
+        g.fillStyle(0x6b6f76, 1); g.fillRect(bx + 8, sy - 66, 34, 8);
+      } else {
+        g.fillStyle(0xb8ad97, 1);
+        g.beginPath();
+        g.moveTo(bx + 12, sy - 52); g.lineTo(bx + 52, sy - 52); g.lineTo(bx + 62, sy - 26);
+        g.lineTo(bx + 52, sy); g.lineTo(bx + 12, sy); g.lineTo(bx + 2, sy - 26);
+        g.closePath(); g.fill();
+        g.lineStyle(2, 0x2a2a2e, 0.6); g.strokePath();
+        g.fillStyle(0xffb000, 0.9); g.fillRect(bx + 22, sy - 34, 20, 10);
+      }
     }
   }
-  g.lineStyle(3, 0x1b1b1b, 1);
-  g.lineBetween(w / 2 - 120, 0, w / 2 - 120, 56); g.lineBetween(w / 2 + 120, 0, w / 2 + 120, 56);
-  shadow(g, w / 2, 104, 310, 8, 0.3);
-  g.fillStyle(0xf5f0e1, 1); g.fillRect(w / 2 - 150, 56, 300, 44);
-  g.lineStyle(3, 0x1b1b1b, 1); g.strokeRect(w / 2 - 150, 56, 300, 44);
-  g.lineStyle(2, 0x1b1b1b, 1); g.lineBetween(w / 2 + 190, 0, w / 2 + 190, 82);
-  glow(g, w / 2 + 190, 90, 30, 0xffd700, 0.35);
-  g.fillStyle(0xffd700, 1); g.fillCircle(w / 2 + 190, 90, 8);
-  perspFloor(g, w, h, h - 170, 0x37474f, 0x263238);
-  shadow(g, 100, h - 68, 130, 12, 0.35);
-  crate(g, 40, h - 160, 120, 90, 0x8d6e63);
-  shadow(g, 210, h - 66, 50, 8, 0.35);
-  g.fillStyle(0xd8433b, 1); g.fillCircle(210, h - 90, 22);
-  g.fillStyle(0xffffff, 0.25); g.fillCircle(203, h - 97, 7);
-  shadow(g, 275, h - 58, 80, 8, 0.3);
-  g.lineStyle(4, 0x4e342e, 1); g.lineBetween(250, h - 60, 300, h - 150);
-  g.fillStyle(0x263238, 1); g.fillEllipse(300, h - 150, 44, 12); g.fillEllipse(300, h - 158, 26, 16);
-  g.fillStyle(0xffffff, 0.12);
-  for (let i = 0; i < 14; i++) g.fillCircle(((i * 61) % w), 200 + ((i * 97) % (h - 300)), 2);
-  frameSilhouettes(g, w, h);
-  // near field
-  crate(g, -20, h - 240, 200, 240, 0x8d6e63);
-  g.lineStyle(3, 0x1b1b1b, 1); g.lineBetween(w - 70, 0, w - 70, 70);
-  glow(g, w - 70, 90, 60, 0xffd700, 0.35);
-  g.fillStyle(0xffd700, 1); g.fillCircle(w - 70, 90, 14);
+  // hanging sign + caged bulb
+  g.lineStyle(3, 0x2a2a2e, 1);
+  g.lineBetween(w / 2 - 120, 0, w / 2 - 120, 60); g.lineBetween(w / 2 + 120, 0, w / 2 + 120, 60);
+  panel(g, w / 2 - 160, 60, 320, 52, 0xcfc4ae);
+  g.lineStyle(2, 0x2a2a2e, 1); g.lineBetween(w / 2 + 190, 0, w / 2 + 190, 80);
+  glow(g, w / 2 + 190, 96, 30, 0xffb000, 0.35);
+  g.fillStyle(0xffb000, 1); g.fillCircle(w / 2 + 190, 96, 9);
+  g.lineStyle(2, 0x2a2a2e, 0.9);
+  for (let a = 0; a < 5; a++) g.lineBetween(w / 2 + 178 + a * 6, 82, w / 2 + 178 + a * 6, 110);
+  grateFloor(g, w, h, h - 180, 0x4a505a);
+  // cargo pile
+  panel(g, 40, h - 200, 150, 120, 0xb8ad97);
+  g.fillStyle(0x8a8f98, 1); g.fillRect(210, h - 150, 70, 70);
+  g.fillStyle(0x35e0c8, 0.7); g.fillRect(210, h - 130, 70, 8);
+  g.fillStyle(0xffffff, 0.1);
+  for (let i = 0; i < 14; i++) g.fillCircle(((i * 61) % w), 220 + ((i * 97) % (h - 320)), 2);
+  pipeTop(g, w);
+  panel(g, -20, h - 150, 220, 150, 0x9aa0a8);
+  buttons(g, 20, h - 100, 5, [0, 3]);
+  scanlines(g, w, h);
+  vignette(g, w, h);
 }
 
+// printed zoo-guide map (unchanged theme)
 export function mapBG(g, w, h) {
   vBands(g, 0, 0, w, h, 0xf6eeda, 0xe8dcbd, 10);
   g.fillStyle(0xd9c9a3, 0.35);
@@ -291,10 +274,6 @@ export function mapBG(g, w, h) {
   g.lineBetween(0, h / 3, w, h / 3); g.lineBetween(0, (2 * h) / 3, w, (2 * h) / 3);
   g.lineStyle(6, 0x4e342e, 1); g.strokeRect(14, 14, w - 28, h - 28);
   g.lineStyle(2, 0x4e342e, 0.6); g.strokeRect(26, 26, w - 52, h - 52);
-  g.lineStyle(3, 0x4e342e, 0.8);
-  for (const [cx, cy] of [[26, 26], [w - 26, 26], [26, h - 26], [w - 26, h - 26]]) {
-    g.lineBetween(cx - 10, cy, cx + 10, cy); g.lineBetween(cx, cy - 10, cx, cy + 10);
-  }
   const px = w - 80, py = h - 90;
   g.fillStyle(0x4e342e, 0.9);
   g.fillTriangle(px, py - 34, px - 10, py, px + 10, py);
@@ -302,8 +281,4 @@ export function mapBG(g, w, h) {
   g.fillTriangle(px - 34, py, px, py - 10, px, py + 10);
   g.fillTriangle(px + 34, py, px, py - 10, px, py + 10);
   g.lineStyle(2, 0x4e342e, 0.8); g.strokeCircle(px, py, 40);
-  g.fillStyle(0xfaf3dc, 0.9); g.fillRect(40, h - 130, 190, 92);
-  g.lineStyle(3, 0x4e342e, 0.9); g.strokeRect(40, h - 130, 190, 92);
-  g.lineStyle(2, 0x6d4c41, 0.9);
-  g.lineBetween(56, h - 106, 96, h - 106); g.lineBetween(56, h - 82, 96, h - 82); g.lineBetween(56, h - 58, 96, h - 58);
 }
