@@ -238,18 +238,33 @@ export class RestScene extends NodeScene {
 }
 
 export class TreasureScene extends NodeScene {
+  private opened = false;
   constructor() {
     super('Treasure');
   }
   override create(): void {
     super.create();
     const { width: W } = this.scale;
+    this.opened = false;
     this.add.text(W / 2, 120, 'SUPPLY CRATE', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
-    this.add.text(W / 2, 180, 'leftover zoo supplies', { ...MONO, fontSize: '18px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
-    button(this, W / 2, 500, 420, 56, 'OPEN CRATE (gain a card)', () => {
-      const pool = runDraftPool();
-      this.run.deck.push(pool[Math.floor(Math.random() * pool.length)]);
-      this.scene.start('Map');
+    this.add.text(W / 2, 180, 'leftover zoo supplies — one artifact inside', { ...MONO, fontSize: '18px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    const result = this.add
+      .text(W / 2, 380, '', { ...DISPLAY, fontSize: '26px', color: '#b3541e' })
+      .setOrigin(0.5)
+      .setDepth(2);
+    button(this, W / 2, 500, 420, 56, 'OPEN CRATE', () => {
+      if (this.opened) return;
+      this.opened = true;
+      const unowned = ARTIFACTS.filter((a) => !this.run.artifacts.includes(a.id));
+      if (unowned.length) {
+        const a = unowned[Math.floor(Math.random() * unowned.length)];
+        this.run.addArtifact(a.id);
+        result.setText(`You found: ${a.glyph} ${a.name}`);
+      } else {
+        this.run.keys += 50;
+        result.setText('All artifacts owned: +50 keys');
+      }
+      this.time.delayedCall(1100, () => this.scene.start('Map'));
     });
   }
 }
