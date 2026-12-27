@@ -31,6 +31,8 @@ export class Run {
   keys = 0;
   /** Passive artifacts owned for the run. */
   artifacts: string[] = [];
+  /** True once the opening 1-of-3 starter artifact has been claimed. */
+  starterChosen = false;
   shopVisits = 0;
 
   get maxWallHp(): number {

@@ -237,6 +237,50 @@ export class RestScene extends NodeScene {
   }
 }
 
+/**
+ * StarterScene — the opening pick before the first battle: choose 1 of 3
+ * starter artifacts (for now artifacts only).
+ */
+export class StarterScene extends NodeScene {
+  constructor() {
+    super('Starter');
+  }
+  override create(): void {
+    super.create();
+    const { width: W } = this.scale;
+    const run = this.run;
+    const rng = new RNG((run.seed ^ 0x5eed5701) >>> 0);
+    this.add.text(W / 2, 120, 'CHOOSE YOUR STARTER', { ...DISPLAY, fontSize: '40px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
+    this.add
+      .text(W / 2, 180, 'one keepsake for the road — pick one', { ...MONO, fontSize: '18px', color: '#6d4c41' })
+      .setOrigin(0.5)
+      .setDepth(2);
+    const avail = [...ARTIFACTS];
+    const picks: ArtifactDef[] = [];
+    while (picks.length < 3 && avail.length) picks.push(avail.splice(rng.int(0, avail.length - 1), 1)[0]);
+    const cw = 190;
+    const gap = 25;
+    let x = W / 2 - (picks.length * cw + (picks.length - 1) * gap) / 2 + cw / 2;
+    for (const a of picks) {
+      const c = this.add.container(x, 560).setDepth(3);
+      const frame = this.add.rectangle(0, 0, cw, 240, 0x4e342e);
+      const bg = this.add.rectangle(0, 0, cw - 8, 232, 0xfaf3dc);
+      const glyph = this.add.text(0, -70, a.glyph, { fontSize: '40px' }).setOrigin(0.5);
+      const name = this.add.text(0, -10, a.name, { ...MONO, fontSize: '16px', color: '#4e342e', fontStyle: 'bold' }).setOrigin(0.5);
+      const desc = this.add.text(0, 40, a.desc, { ...MONO, fontSize: '12px', color: '#6d4c41', wordWrap: { width: cw - 24 } }).setOrigin(0.5);
+      c.add([frame, bg, glyph, name, desc]);
+      c.setSize(cw, 240);
+      c.setInteractive({ useHandCursor: true });
+      c.on('pointerdown', () => {
+        run.addArtifact(a.id);
+        run.starterChosen = true;
+        this.scene.start('Map');
+      });
+      x += cw + gap;
+    }
+  }
+}
+
 export class TreasureScene extends NodeScene {
   private opened = false;
   constructor() {
