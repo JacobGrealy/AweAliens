@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Proof</title>
+<style>html,body{margin:0;height:100%;background:#0b0b0d;display:flex;align-items:center;justify-content:center}canvas{height:100vh;width:auto;image-rendering:pixelated}</style>
+</head>
+<body>
+<canvas id="c" width="720" height="1560"></canvas>
+<script type="module">
+import { renderRest, renderLocker, renderLostFound, renderMap, renderShop } from './pixelart.js';
+const s = new URLSearchParams(location.search).get('s') || 'shop';
+const fn = { shop: renderShop, rest: renderRest, locker: renderLocker, lostfound: renderLostFound, map: renderMap }[s] || renderShop;
+fn(document.getElementById('c'));
+document.title = 'Pixel Proof — ' + s;
+</script>
+</body>
+</html>
