@@ -1,6 +1,9 @@
 import { RNG } from './rng';
 import { Battle } from './battle';
 import { WALL } from '../config/constants';
+import { generateMap, reachable } from './mapgen';
+import type { MapNode, MapState, NodeType } from './mapgen';
+import { MAP_ROWS, MAP_WEIGHTS } from '../config/map';
 import type { EncounterDef } from './types';
 
 export type RunStatus = 'playing' | 'won' | 'lost';
@@ -20,6 +23,8 @@ export class Run {
   encounterIndex = 0;
   status: RunStatus = 'playing';
   draftChoices: string[] | null = null;
+  map: MapState;
+  pendingNodeType: NodeType | null = null;
 
   private readonly rng: RNG;
 
@@ -36,6 +41,29 @@ export class Run {
     this.seed = seed >>> 0;
     // Separate RNG stream from per-battle streams so drafts are reproducible.
     this.rng = new RNG((this.seed ^ 0x9e3779b9) >>> 0);
+    this.map = generateMap(
+      (this.seed ^ 0x51ed270b) >>> 0,
+      MAP_ROWS,
+      Math.max(0, encounters.length - 2),
+      MAP_WEIGHTS,
+    );
+  }
+
+  get currentNode(): MapNode {
+    return this.map.nodes.find((n) => n.id === this.map.currentId)!;
+  }
+
+  reachableNodes(): MapNode[] {
+    return reachable(this.map);
+  }
+
+  /** Move the player along a map edge; returns false if not adjacent. */
+  chooseNode(id: number): boolean {
+    const cur = this.currentNode;
+    if (!cur.edges.includes(id)) return false;
+    this.map.currentId = id;
+    this.pendingNodeType = this.map.nodes.find((n) => n.id === id)!.type;
+    return true;
   }
 
   get currentEncounter(): EncounterDef {
