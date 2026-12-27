@@ -38,7 +38,7 @@ export class DraftScene extends Phaser.Scene {
       .text(
         width / 2,
         200,
-        `Pick a card to add to your deck.  ${zoneName(this.run.currentEncounter.zone)} · Encounter ${this.run.encounterIndex + 1}/${this.run.encounters.length} done.`,
+        `Pick a card to add to your deck.  ${zoneName(this.run.battleEncounter.zone)} · Battle ${this.run.battlesFought + 1}/${this.run.encounters.length} done.`,
         { ...MONO, fontSize: '18px', color: '#eceff1', wordWrap: { width: width - 40 } },
       )
       .setOrigin(0.5)
@@ -93,7 +93,7 @@ export class DraftScene extends Phaser.Scene {
     c.on('pointerout', () => c.setScale(1));
     c.on('pointerdown', () => {
       this.run.pickAdd(cardId);
-      this.scene.start('Battle');
+      this.scene.start('Map');
     });
     return c;
   }

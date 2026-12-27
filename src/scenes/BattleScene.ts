@@ -92,8 +92,8 @@ export class BattleScene extends Phaser.Scene {
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.keyboard?.on('keydown-R', () => this.newRun());
 
-    if (this.run.currentEncounter.intro) {
-      this.float(this.run.currentEncounter.intro, this.scale.width / 2, 300, 0xffffff, 22, 2200);
+    if (this.run.battleEncounter.intro) {
+      this.float(this.run.battleEncounter.intro, this.scale.width / 2, 300, 0xffffff, 22, 2200);
     }
   }
 
@@ -615,6 +615,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'won': {
           sfx.won();
+          this.run.keys += this.battle.keys; // bank leftover Keys for shops
           const needsDraft = this.run.recordWin(this.battle.wallHp);
           if (needsDraft) {
             this.scene.start('Draft');
@@ -1258,7 +1259,7 @@ export class BattleScene extends Phaser.Scene {
     this.hudPanel.strokeRoundedRect(bx, 8, bw + 8, 44, 12);
     this.hudPanel.fillStyle(0x263238, 1);
     this.hudPanel.fillRoundedRect(bx + 10, 16, bw - 12, 12, 6);
-    const waves = this.run.currentEncounter.waves;
+    const waves = this.run.battleEncounter.waves;
     // continuous fill that LEADS: it arrives at a wave's marker ~2s before the wave triggers
     let wfrac = 0;
     if (tw > 0 && ws > 0) {

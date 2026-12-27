@@ -25,6 +25,10 @@ export class Run {
   draftChoices: string[] | null = null;
   map: MapState;
   pendingNodeType: NodeType | null = null;
+  /** Battles completed (drives which encounter the next fight uses). */
+  battlesFought = 0;
+  /** Persistent Keys banked from leftover battle Keys, spent at shops. */
+  keys = 0;
 
   private readonly rng: RNG;
 
@@ -70,6 +74,12 @@ export class Run {
     return this.encounters[this.encounterIndex];
   }
 
+  /** The encounter the next fight will use (boss node = zone finale). */
+  get battleEncounter(): EncounterDef {
+    if (this.pendingNodeType === 'boss') return this.encounters[this.encounters.length - 1];
+    return this.encounters[Math.min(this.battlesFought, this.encounters.length - 1)];
+  }
+
   get isLastEncounter(): boolean {
     return this.encounterIndex >= this.encounters.length - 1;
   }
@@ -80,20 +90,21 @@ export class Run {
 
   /** Fresh Battle for the current encounter, carrying the run's deck + wall HP. */
   createBattle(): Battle {
-    const battleSeed = (this.seed + this.encounterIndex * 0x9e3779b1) >>> 0;
-    return new Battle(this.currentEncounter, this.deck, battleSeed, this.wallHp);
+    const battleSeed = (this.seed + this.battlesFought * 0x9e3779b1) >>> 0;
+    return new Battle(this.battleEncounter, this.deck, battleSeed, this.wallHp);
   }
 
   /**
-   * Record a won encounter. Returns true if a draft should follow (more
-   * encounters remain); false means the run is complete (won).
+   * Record a won encounter. Returns true if a draft should follow; false means
+   * the run is complete (the boss node was just cleared).
    */
   recordWin(wallHp: number): boolean {
     this.wallHp = wallHp;
-    if (this.isLastEncounter) {
+    if (this.pendingNodeType === 'boss') {
       this.status = 'won';
       return false;
     }
+    this.battlesFought += 1;
     return true;
   }
 
@@ -114,18 +125,16 @@ export class Run {
     return choices;
   }
 
-  /** Add a drafted card to the deck and advance to the next encounter. */
+  /** Add a drafted card to the deck. */
   pickAdd(cardId: string): void {
     this.deck.push(cardId);
     this.draftChoices = null;
-    this.encounterIndex += 1;
   }
 
-  /** Remove one copy of a card (thinning) and advance to the next encounter. */
+  /** Remove one copy of a card (thinning). */
   pickThin(cardId: string): void {
     const i = this.deck.indexOf(cardId);
     if (i >= 0) this.deck.splice(i, 1);
     this.draftChoices = null;
-    this.encounterIndex += 1;
   }
 }

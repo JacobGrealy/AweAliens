@@ -57,30 +57,30 @@ describe('run', () => {
     expect(b2.hand.hand.length).toBe(5); // hand reset to startHand
   });
 
-  it('pickAdd grows the deck and advances', () => {
+  it('pickAdd grows the deck', () => {
     const run = new Run([mkEnc('a'), mkEnc('b')], DECK, 42, POOL);
     run.beginDraft();
     run.pickAdd('skunk_gas');
     expect(run.deck).toContain('skunk_gas');
     expect(run.deck.length).toBe(DECK.length + 1);
-    expect(run.encounterIndex).toBe(1);
+    expect(run.battlesFought).toBe(0);
   });
 
-  it('pickThin removes one copy and advances', () => {
+  it('pickThin removes one copy', () => {
     const run = new Run([mkEnc('a'), mkEnc('b')], DECK, 42, POOL);
     run.beginDraft();
     const before = run.deck.filter((c) => c === 'chip_chipmunk').length;
     run.pickThin('chip_chipmunk');
     expect(run.deck.filter((c) => c === 'chip_chipmunk').length).toBe(before - 1);
-    expect(run.encounterIndex).toBe(1);
   });
 
-  it('winning the last encounter completes the run', () => {
+  it('clearing the boss node completes the run', () => {
     const run = new Run([mkEnc('a'), mkEnc('b')], DECK, 42, POOL);
     expect(run.recordWin(100)).toBe(true);
+    expect(run.battlesFought).toBe(1);
     expect(run.status).toBe('playing');
     run.pickAdd('skunk_gas');
-    expect(run.isLastEncounter).toBe(true);
+    run.pendingNodeType = 'boss';
     expect(run.recordWin(80)).toBe(false);
     expect(run.status).toBe('won');
   });

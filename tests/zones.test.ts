@@ -24,13 +24,14 @@ describe('zones', () => {
     let guard = 0;
     while (run.status === 'playing' && guard++ < 20) {
       const b = run.createBattle();
+      if (run.battlesFought === run.encounters.length - 1) run.pendingNodeType = 'boss';
       const needsDraft = run.recordWin(b.wallHp);
       if (!needsDraft) break;
       run.beginDraft();
       run.pickAdd(run.draftChoices![0]);
     }
     expect(run.status).toBe('won');
-    expect(run.encounterIndex).toBe(5); // last encounter index; win doesn't advance past it
+    expect(run.battlesFought).toBe(5); // boss win doesn't advance the counter
     expect(run.deck.length).toBe(10 + 5); // one add per draft between the 6 encounters
   });
 });
