@@ -44,21 +44,43 @@ abstract class NodeScene extends Phaser.Scene {
   }
 }
 
+interface Offer {
+  c: Phaser.GameObjects.Container;
+  cost: number;
+  kind: 'card' | 'artifact';
+  id: string;
+  sold: boolean;
+}
+
+/**
+ * ShopScene — a concession stand with a fixed stock for the visit: buying an
+ * item only removes THAT item (dimmed + disabled); the rest of the stand
+ * stays put. A fresh visit (re-entering the scene) rolls new stock.
+ */
 export class ShopScene extends NodeScene {
+  private offers: Offer[] = [];
+  private keysText!: Phaser.GameObjects.Text;
+  private carriedText: Phaser.GameObjects.Text | null = null;
+
   constructor() {
     super('Shop');
   }
+
   override create(): void {
     super.create();
+    this.offers = [];
+    this.carriedText = null;
     const { width: W } = this.scale;
     const run = this.run;
     const rng = new RNG((run.seed ^ (run.battlesFought * 131 + ++run.shopVisits * 9771)) >>> 0);
 
     this.add.text(W / 2, 90, 'CONCESSION STAND', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
-    this.add.text(W / 2, 150, `Keys on hand: ${run.keys}`, { ...MONO, fontSize: '20px', color: '#b3541e' }).setOrigin(0.5).setDepth(2);
+    this.keysText = this.add
+      .text(W / 2, 150, `Keys on hand: ${run.keys}`, { ...MONO, fontSize: '20px', color: '#b3541e' })
+      .setOrigin(0.5)
+      .setDepth(2);
     this.add.text(W / 2, 210, 'CARDS ON OFFER', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
 
-    // three visible card offers, buy individually
     const pool = runDraftPool();
     const offers: string[] = [];
     while (offers.length < 3 && pool.length) offers.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
@@ -66,11 +88,10 @@ export class ShopScene extends NodeScene {
     const gap = 30;
     let x = W / 2 - (offers.length * cw + (offers.length - 1) * gap) / 2 + cw / 2;
     for (const cardId of offers) {
-      this.offerCard(x, 400, cw, 230, cardId, 60);
+      this.makeOffer(x, 400, cw, 230, 'card', cardId, 60);
       x += cw + gap;
     }
 
-    // two visible artifact offers (not already owned)
     const avail = ARTIFACTS.filter((a) => !run.artifacts.includes(a.id));
     const artOffers: ArtifactDef[] = [];
     while (artOffers.length < 2 && avail.length) artOffers.push(avail.splice(rng.int(0, avail.length - 1), 1)[0]);
@@ -78,65 +99,82 @@ export class ShopScene extends NodeScene {
     const aw = 250;
     let ax = W / 2 - (artOffers.length * aw + (artOffers.length - 1) * 40) / 2 + aw / 2;
     for (const a of artOffers) {
-      this.offerArtifact(ax, 800, aw, 190, a);
+      this.makeOffer(ax, 800, aw, 190, 'artifact', a.id, a.cost);
       ax += aw + 40;
     }
 
-    button(this, W / 2, 1060, 420, 52, `REPAIR WALL +25  ·  40 keys`, () => {
+    button(this, W / 2, 1060, 420, 52, 'REPAIR WALL +25  ·  40 keys', () => {
       if (run.keys < 40) return;
       run.keys -= 40;
       run.wallHp = Math.min(run.maxWallHp, run.wallHp + 25);
-      this.scene.restart();
+      this.repaint();
     });
     button(this, W / 2, 1140, 420, 52, 'LEAVE', () => this.scene.start('Map'));
-    if (run.artifacts.length) {
-      const owned = run.artifacts.map((id) => ARTIFACTS.find((a) => a.id === id)?.glyph ?? '').join(' ');
-      this.add.text(W / 2, 1230, `carried: ${owned}`, { ...MONO, fontSize: '18px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    this.carriedText = this.add
+      .text(W / 2, 1230, this.carriedLabel(), { ...MONO, fontSize: '18px', color: '#6d4c41' })
+      .setOrigin(0.5)
+      .setDepth(2)
+      .setVisible(run.artifacts.length > 0);
+  }
+
+  private carriedLabel(): string {
+    const owned = this.run.artifacts.map((id) => ARTIFACTS.find((a) => a.id === id)?.glyph ?? '').join(' ');
+    return `carried: ${owned}`;
+  }
+
+  private makeOffer(x: number, y: number, w: number, h: number, kind: 'card' | 'artifact', id: string, cost: number): void {
+    const c = this.add.container(x, y).setDepth(3);
+    if (kind === 'card') {
+      const def = getCardDef(id)!;
+      const isSpell = def.type === 'spell';
+      const frame = this.add.rectangle(0, 0, w, h, 0x5d4037);
+      const bg = this.add.rectangle(0, 0, w - 8, h - 8, isSpell ? 0x7e57c2 : 0xfaf3dc);
+      const icon = this.add.image(0, -52, spriteKey(id)).setScale(1.3);
+      const name = this.add
+        .text(0, 42, def.name, {
+          ...MONO,
+          fontSize: '15px',
+          color: isSpell ? '#ffffff' : '#4e342e',
+          fontStyle: 'bold',
+          wordWrap: { width: w - 20 },
+        })
+        .setOrigin(0.5);
+      const price = this.add.text(0, 88, `${cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e' }).setOrigin(0.5);
+      c.add([frame, bg, icon, name, price]);
+    } else {
+      const a = ARTIFACTS.find((x2) => x2.id === id)!;
+      const frame = this.add.rectangle(0, 0, w, h, 0x4e342e);
+      const bg = this.add.rectangle(0, 0, w - 8, h - 8, 0xfaf3dc);
+      const glyph = this.add.text(0, -58, a.glyph, { fontSize: '34px' }).setOrigin(0.5);
+      const name = this.add.text(0, -14, a.name, { ...MONO, fontSize: '16px', color: '#4e342e', fontStyle: 'bold' }).setOrigin(0.5);
+      const desc = this.add.text(0, 26, a.desc, { ...MONO, fontSize: '12px', color: '#6d4c41', wordWrap: { width: w - 24 } }).setOrigin(0.5);
+      const price = this.add.text(0, 70, `${cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e' }).setOrigin(0.5);
+      c.add([frame, bg, glyph, name, desc, price]);
     }
-  }
-
-  private offerCard(x: number, y: number, w: number, h: number, cardId: string, cost: number): void {
-    const def = getCardDef(cardId)!;
-    const isSpell = def.type === 'spell';
-    const c = this.add.container(x, y).setDepth(3);
-    const frame = this.add.rectangle(0, 0, w, h, 0x5d4037);
-    const bg = this.add.rectangle(0, 0, w - 8, h - 8, isSpell ? 0x7e57c2 : 0xfaf3dc);
-    const icon = this.add.image(0, -52, spriteKey(cardId)).setScale(1.3);
-    const name = this.add
-      .text(0, 42, def.name, { ...MONO, fontSize: '15px', color: isSpell ? '#ffffff' : '#4e342e', fontStyle: 'bold', wordWrap: { width: w - 20 } })
-      .setOrigin(0.5);
-    const price = this.add.text(0, 88, `${cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e' }).setOrigin(0.5);
-    c.add([frame, bg, icon, name, price]);
     c.setSize(w, h);
     c.setInteractive({ useHandCursor: true });
-    c.on('pointerdown', () => {
-      if (this.run.keys < cost) return;
-      this.run.keys -= cost;
-      this.run.deck.push(cardId);
-      this.scene.restart();
-    });
+    const offer: Offer = { c, cost, kind, id, sold: false };
+    c.on('pointerdown', () => this.buy(offer));
+    this.offers.push(offer);
   }
 
-  private offerArtifact(x: number, y: number, w: number, h: number, a: ArtifactDef): void {
-    const c = this.add.container(x, y).setDepth(3);
-    const frame = this.add.rectangle(0, 0, w, h, 0x4e342e);
-    const bg = this.add.rectangle(0, 0, w - 8, h - 8, 0xfaf3dc);
-    const glyph = this.add.text(0, -58, a.glyph, { fontSize: '34px' }).setOrigin(0.5);
-    const name = this.add.text(0, -14, a.name, { ...MONO, fontSize: '16px', color: '#4e342e', fontStyle: 'bold' }).setOrigin(0.5);
-    const desc = this.add
-      .text(0, 26, a.desc, { ...MONO, fontSize: '12px', color: '#6d4c41', wordWrap: { width: w - 24 } })
-      .setOrigin(0.5);
-    const price = this.add.text(0, 70, `${a.cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e' }).setOrigin(0.5);
-    c.add([frame, bg, glyph, name, desc, price]);
-    c.setSize(w, h);
-    c.setInteractive({ useHandCursor: true });
-    c.on('pointerdown', () => {
-      if (this.run.keys < a.cost) return;
-      this.run.keys -= a.cost;
-      this.run.addArtifact(a.id);
-      this.scene.restart();
-    });
-    void glyph;
+  private buy(o: Offer): void {
+    if (o.sold || this.run.keys < o.cost) return;
+    this.run.keys -= o.cost;
+    if (o.kind === 'card') this.run.deck.push(o.id);
+    else this.run.addArtifact(o.id);
+    o.sold = true;
+    o.c.setAlpha(0.35);
+    o.c.disableInteractive();
+    this.repaint();
+  }
+
+  private repaint(): void {
+    this.keysText.setText(`Keys on hand: ${this.run.keys}`);
+    if (this.carriedText) {
+      this.carriedText.setText(this.carriedLabel());
+      this.carriedText.setVisible(this.run.artifacts.length > 0);
+    }
   }
 }
 
