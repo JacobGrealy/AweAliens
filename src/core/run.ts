@@ -29,6 +29,19 @@ export class Run {
   battlesFought = 0;
   /** Persistent Keys banked from leftover battle Keys, spent at shops. */
   keys = 0;
+  /** Passive artifacts owned for the run. */
+  artifacts: string[] = [];
+  shopVisits = 0;
+
+  get maxWallHp(): number {
+    return WALL.maxHp + (this.artifacts.includes('plating') ? 25 : 0);
+  }
+
+  addArtifact(id: string): void {
+    if (this.artifacts.includes(id)) return;
+    this.artifacts.push(id);
+    if (id === 'plating') this.wallHp = Math.min(this.maxWallHp, this.wallHp + 25);
+  }
 
   private readonly rng: RNG;
 
@@ -95,7 +108,7 @@ export class Run {
   /** Fresh Battle for the current encounter, carrying the run's deck + wall HP. */
   createBattle(): Battle {
     const battleSeed = (this.seed + this.battlesFought * 0x9e3779b1) >>> 0;
-    return new Battle(this.battleEncounter, this.deck, battleSeed, this.wallHp);
+    return new Battle(this.battleEncounter, this.deck, battleSeed, this.wallHp, this.artifacts);
   }
 
   /**

@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import type { Run } from '../core/run';
 import { runDraftPool } from '../config/zones';
-import { WALL } from '../config/constants';
+import { getCardDef } from '../config/registry';
+import { SPRITE_IDS, spriteKey } from '../ui/icons';
+import { ARTIFACTS, type ArtifactDef } from '../config/artifacts';
+import { RNG } from '../core/rng';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const MONO = { fontFamily: 'monospace' } as const;
@@ -29,6 +32,11 @@ abstract class NodeScene extends Phaser.Scene {
   constructor(key: string) {
     super(key);
   }
+  preload(): void {
+    for (const id of SPRITE_IDS) {
+      if (!this.textures.exists(spriteKey(id))) this.load.image(spriteKey(id), `sprites/${id}.png`);
+    }
+  }
   create(): void {
     this.run = this.game.registry.get('run') as Run;
     const { width: W, height: H } = this.scale;
@@ -43,27 +51,98 @@ export class ShopScene extends NodeScene {
   override create(): void {
     super.create();
     const { width: W } = this.scale;
-    this.add.text(W / 2, 120, 'CONCESSION STAND', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
-    this.add.text(W / 2, 180, `Keys on hand: ${this.run.keys}`, { ...MONO, fontSize: '20px', color: '#b3541e' }).setOrigin(0.5).setDepth(2);
-    button(this, W / 2, 500, 420, 56, 'REPAIR WALL +25  ·  40 keys', () => {
-      if (this.run.keys < 40) return;
-      this.run.keys -= 40;
-      this.run.wallHp = Math.min(WALL.maxHp, this.run.wallHp + 25);
+    const run = this.run;
+    const rng = new RNG((run.seed ^ (run.battlesFought * 131 + ++run.shopVisits * 9771)) >>> 0);
+
+    this.add.text(W / 2, 90, 'CONCESSION STAND', { ...DISPLAY, fontSize: '42px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, 150, `Keys on hand: ${run.keys}`, { ...MONO, fontSize: '20px', color: '#b3541e' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, 210, 'CARDS ON OFFER', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+
+    // three visible card offers, buy individually
+    const pool = runDraftPool();
+    const offers: string[] = [];
+    while (offers.length < 3 && pool.length) offers.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
+    const cw = 180;
+    const gap = 30;
+    let x = W / 2 - (offers.length * cw + (offers.length - 1) * gap) / 2 + cw / 2;
+    for (const cardId of offers) {
+      this.offerCard(x, 400, cw, 230, cardId, 60);
+      x += cw + gap;
+    }
+
+    // two visible artifact offers (not already owned)
+    const avail = ARTIFACTS.filter((a) => !run.artifacts.includes(a.id));
+    const artOffers: ArtifactDef[] = [];
+    while (artOffers.length < 2 && avail.length) artOffers.push(avail.splice(rng.int(0, avail.length - 1), 1)[0]);
+    this.add.text(W / 2, 620, 'ARTIFACTS (passive)', { ...DISPLAY, fontSize: '22px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    const aw = 250;
+    let ax = W / 2 - (artOffers.length * aw + (artOffers.length - 1) * 40) / 2 + aw / 2;
+    for (const a of artOffers) {
+      this.offerArtifact(ax, 800, aw, 190, a);
+      ax += aw + 40;
+    }
+
+    button(this, W / 2, 1060, 420, 52, `REPAIR WALL +25  ·  40 keys`, () => {
+      if (run.keys < 40) return;
+      run.keys -= 40;
+      run.wallHp = Math.min(run.maxWallHp, run.wallHp + 25);
       this.scene.restart();
     });
-    button(this, W / 2, 600, 420, 56, 'ADD A RANDOM CARD  ·  60 keys', () => {
-      if (this.run.keys < 60) return;
-      this.run.keys -= 60;
-      const pool = runDraftPool();
-      this.run.deck.push(pool[Math.floor(Math.random() * pool.length)]);
+    button(this, W / 2, 1140, 420, 52, 'LEAVE', () => this.scene.start('Map'));
+    if (run.artifacts.length) {
+      const owned = run.artifacts.map((id) => ARTIFACTS.find((a) => a.id === id)?.glyph ?? '').join(' ');
+      this.add.text(W / 2, 1230, `carried: ${owned}`, { ...MONO, fontSize: '18px', color: '#6d4c41' }).setOrigin(0.5).setDepth(2);
+    }
+  }
+
+  private offerCard(x: number, y: number, w: number, h: number, cardId: string, cost: number): void {
+    const def = getCardDef(cardId)!;
+    const isSpell = def.type === 'spell';
+    const c = this.add.container(x, y).setDepth(3);
+    const frame = this.add.rectangle(0, 0, w, h, 0x5d4037);
+    const bg = this.add.rectangle(0, 0, w - 8, h - 8, isSpell ? 0x7e57c2 : 0xfaf3dc);
+    const icon = this.add.image(0, -52, spriteKey(cardId)).setScale(1.3);
+    const name = this.add
+      .text(0, 42, def.name, { ...MONO, fontSize: '15px', color: isSpell ? '#ffffff' : '#4e342e', fontStyle: 'bold', wordWrap: { width: w - 20 } })
+      .setOrigin(0.5);
+    const price = this.add.text(0, 88, `${cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e' }).setOrigin(0.5);
+    c.add([frame, bg, icon, name, price]);
+    c.setSize(w, h);
+    c.setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => {
+      if (this.run.keys < cost) return;
+      this.run.keys -= cost;
+      this.run.deck.push(cardId);
       this.scene.restart();
     });
-    button(this, W / 2, 900, 420, 56, 'LEAVE', () => this.scene.start('Map'));
+  }
+
+  private offerArtifact(x: number, y: number, w: number, h: number, a: ArtifactDef): void {
+    const c = this.add.container(x, y).setDepth(3);
+    const frame = this.add.rectangle(0, 0, w, h, 0x4e342e);
+    const bg = this.add.rectangle(0, 0, w - 8, h - 8, 0xfaf3dc);
+    const glyph = this.add.text(0, -58, a.glyph, { fontSize: '34px' }).setOrigin(0.5);
+    const name = this.add.text(0, -14, a.name, { ...MONO, fontSize: '16px', color: '#4e342e', fontStyle: 'bold' }).setOrigin(0.5);
+    const desc = this.add
+      .text(0, 26, a.desc, { ...MONO, fontSize: '12px', color: '#6d4c41', wordWrap: { width: w - 24 } })
+      .setOrigin(0.5);
+    const price = this.add.text(0, 70, `${a.cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e' }).setOrigin(0.5);
+    c.add([frame, bg, glyph, name, desc, price]);
+    c.setSize(w, h);
+    c.setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => {
+      if (this.run.keys < a.cost) return;
+      this.run.keys -= a.cost;
+      this.run.addArtifact(a.id);
+      this.scene.restart();
+    });
+    void glyph;
   }
 }
 
 export class RestScene extends NodeScene {
   private thinMode = false;
+  private thinGrid!: Phaser.GameObjects.Container;
   constructor() {
     super('Rest');
   }
@@ -76,36 +155,39 @@ export class RestScene extends NodeScene {
       .text(W / 2, 180, 'catch your breath — choose one', { ...MONO, fontSize: '18px', color: '#6d4c41' })
       .setOrigin(0.5)
       .setDepth(2);
-    button(this, W / 2, 420, 420, 56, 'REPAIR WALL +25', () => {
-      this.run.wallHp = Math.min(WALL.maxHp, this.run.wallHp + 25);
+    button(this, W / 2, 380, 420, 56, 'REPAIR WALL +25', () => {
+      this.run.wallHp = Math.min(this.run.maxWallHp, this.run.wallHp + 25);
       this.scene.start('Map');
     });
-    button(this, W / 2, 520, 420, 56, 'THIN THE DECK (remove 1)', () => this.toggleThin());
+    button(this, W / 2, 470, 420, 56, 'THIN THE DECK (remove 1)', () => {
+      this.thinMode = !this.thinMode;
+      this.thinGrid.setVisible(this.thinMode);
+    });
     this.buildThinGrid();
   }
-  private toggleThin(): void {
-    this.thinMode = !this.thinMode;
-    this.thinGrid.setVisible(this.thinMode);
-  }
-  private thinGrid!: Phaser.GameObjects.Container;
   private buildThinGrid(): void {
     const { width: W } = this.scale;
     this.thinGrid = this.add.container(0, 0).setDepth(3).setVisible(false);
-    const cw = 96;
-    const ch = 120;
-    const gap = 12;
-    const perRow = 4;
+    const cw = 110;
+    const ch = 130;
+    const gap = 14;
+    const perRow = 5;
     this.run.deck.forEach((cardId, i) => {
       const row = Math.floor(i / perRow);
       const col = i % perRow;
       const rowCount = Math.min(perRow, this.run.deck.length - row * perRow);
       const total = rowCount * cw + (rowCount - 1) * gap;
       const x = W / 2 - total / 2 + cw / 2 + col * (cw + gap);
-      const y = 760 + row * (ch + 14);
+      const y = 640 + row * (ch + 16);
+      const def = getCardDef(cardId)!;
       const c = this.add.container(x, y);
-      const bg = this.add.rectangle(0, 0, cw, ch, 0xfaf3dc).setStrokeStyle(2, 0x4e342e);
-      const t = this.add.text(0, 0, cardId.split('_')[0], { ...MONO, fontSize: '13px', color: '#4e342e' }).setOrigin(0.5);
-      c.add([bg, t]);
+      const frame = this.add.rectangle(0, 0, cw, ch, 0x5d4037);
+      const bg = this.add.rectangle(0, 0, cw - 6, ch - 6, def.type === 'spell' ? 0x7e57c2 : 0xfaf3dc);
+      const icon = this.add.image(0, -26, spriteKey(cardId)).setScale(0.8);
+      const name = this.add
+        .text(0, 44, def.name.split(' ')[0], { ...MONO, fontSize: '11px', color: def.type === 'spell' ? '#ffffff' : '#4e342e' })
+        .setOrigin(0.5);
+      c.add([frame, bg, icon, name]);
       c.setSize(cw, ch);
       c.setInteractive({ useHandCursor: true });
       c.on('pointerdown', () => {

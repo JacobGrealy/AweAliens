@@ -41,6 +41,7 @@ export class Battle {
   status: BattleStatus = 'playing';
   keys: number;
   wallHp: number;
+  drawInterval: number;
 
   animals: AnimalEntity[] = [];
   aliens: AlienEntity[] = [];
@@ -60,14 +61,16 @@ export class Battle {
     collection: readonly string[],
     seed: number,
     initialWallHp: number = WALL.maxHp,
+    artifacts: readonly string[] = [],
   ) {
     this.encounter = encounter;
     this.rng = new RNG(seed);
-    this.keys = encounter.startingKeys;
+    this.keys = encounter.startingKeys + (artifacts.includes('tip_jar') ? 25 : 0);
     this.wallHp = initialWallHp;
     const deck = buildDeck(collection, this.rng);
-    this.hand = createHandState(deck, HAND.startHand);
-    this.hand.drawTimer = HAND.drawInterval; // first draw after a full interval
+    this.drawInterval = HAND.drawInterval * (artifacts.includes('coffee') ? 0.8 : 1);
+    this.hand = createHandState(deck, HAND.startHand + (artifacts.includes('whistle') ? 1 : 0));
+    this.hand.drawTimer = this.drawInterval; // first draw after a full interval
     this.skyDropTimer = this.rng.range(
       encounter.dropInterval[0],
       encounter.dropInterval[1],
@@ -111,7 +114,7 @@ export class Battle {
     this.hand.drawTimer -= dt;
     if (this.hand.drawTimer <= 0) {
       const drawn = drawCard(this.hand, this.rng, HAND.maxHand);
-      this.hand.drawTimer = drawn ? HAND.drawInterval : 0; // hold at 0 if nothing to draw
+      this.hand.drawTimer = drawn ? this.drawInterval : 0; // hold at 0 if nothing to draw
     }
   }
 
