@@ -85,6 +85,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.buildBackground();
     this.buildHUD();
+    // TEST ONLY: tapping the moon instantly wins the battle.
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (Phaser.Math.Distance.Between(p.x, p.y, this.scale.width - 46, 92) < 70) this.debugWin();
+    });
     this.hoverGfx = this.add.graphics().setDepth(5);
     this.selGfx = this.add.graphics().setDepth(6);
     this.handContainer = this.add.container(0, 0).setDepth(110);
@@ -105,8 +109,8 @@ export class BattleScene extends Phaser.Scene {
         this.battle.tick(this.STEP);
         this.acc -= this.STEP;
       }
-      this.drainEffects();
     }
+    this.drainEffects();
     this.syncAll();
   }
 
@@ -545,6 +549,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------- effects
+  /** TEST ONLY: force-win the current battle (wired to the moon tap). */
+  private debugWin(): void {
+    if (this.battle.status !== 'playing') return;
+    this.battle.status = 'won';
+    this.battle.events.push({ type: 'won' });
+  }
+
   private drainEffects(): void {
     for (const ev of this.battle.drainEvents()) {
       switch (ev.type) {
