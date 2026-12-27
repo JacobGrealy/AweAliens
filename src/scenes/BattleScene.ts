@@ -616,6 +616,7 @@ export class BattleScene extends Phaser.Scene {
         case 'won': {
           sfx.won();
           this.run.keys += this.battle.keys; // bank leftover Keys for shops
+          if (this.run.pendingNodeType === 'elite') this.run.keys += 25; // elite bounty
           const needsDraft = this.run.recordWin(this.battle.wallHp);
           if (needsDraft) {
             this.scene.start('Draft');
