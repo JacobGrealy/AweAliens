@@ -49,6 +49,9 @@ export class CGraphics {
   beginPath() { this.c.beginPath(); }
   moveTo(x, y) { this.c.moveTo(x, y); }
   lineTo(x, y) { this.c.lineTo(x, y); }
+  arc(x, y, r, s, e) { this.c.arc(x, y, r, s, e); }
+  closePath() { this.c.closePath(); }
+  fillPath() { this.c.fill(); }
   strokePath() {
     const c = this.c;
     c.globalAlpha = this.la; c.strokeStyle = css(this.line); c.lineWidth = this.lw; c.stroke(); c.globalAlpha = 1;
