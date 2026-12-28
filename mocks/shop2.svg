@@ -1,0 +1,282 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1560" width="720" height="1560">
+  <style>
+    @keyframes drift  { from{transform:translateX(-24px)} to{transform:translateX(30px)} }
+    @keyframes hover  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-14px)} }
+    @keyframes twinkle{ 0%,100%{opacity:.35} 50%{opacity:1} }
+    @keyframes bob    { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+    @keyframes wave   { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-10deg)} }
+    @keyframes wave2  { 0%,100%{transform:rotate(0)} 50%{transform:rotate(10deg)} }
+    @keyframes glow   { 0%,100%{opacity:.5} 50%{opacity:.85} }
+    #clouds{animation:drift 30s ease-in-out infinite alternate}
+    #ufo{animation:hover 4s ease-in-out infinite}
+    #clerk{animation:bob 3s ease-in-out infinite}
+    #armL{animation:wave 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:80% 90%}
+    #armR{animation:wave2 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:20% 90%}
+    #standGlow{animation:glow 5s ease-in-out infinite}
+    .bulb{animation:twinkle 1.8s ease-in-out infinite}
+    text{font-family:'Arial Black',Verdana,sans-serif;font-weight:900}
+  </style>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a4a7a"/><stop offset=".45" stop-color="#a87898"/><stop offset=".8" stop-color="#e8a8a0"/><stop offset="1" stop-color="#f5c8a8"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c8f3f"/><stop offset="1" stop-color="#6fbf44"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b98a52"/><stop offset=".5" stop-color="#96683a"/><stop offset="1" stop-color="#6d4522"/>
+    </linearGradient>
+    <linearGradient id="woodDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a3d20"/><stop offset="1" stop-color="#3a2712"/>
+    </linearGradient>
+    <linearGradient id="plank" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9743f"/><stop offset="1" stop-color="#7a5028"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f7f8f"/><stop offset="1" stop-color="#2a5a6a"/>
+    </linearGradient>
+    <linearGradient id="slot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a8fa0"/><stop offset="1" stop-color="#35697a"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff2a0" stop-opacity=".9"/><stop offset="1" stop-color="#fff2a0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vig" cx=".5" cy=".42" r=".8">
+      <stop offset=".72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#241436" stop-opacity=".4"/>
+    </radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="soft2" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.5"/></filter>
+  </defs>
+
+  <!-- DUSK SKY -->
+  <rect width="720" height="560" fill="url(#sky)"/>
+  <g id="clouds" fill="#e8c8d8" opacity=".7">
+    <ellipse cx="140" cy="120" rx="70" ry="20"/><ellipse cx="110" cy="132" rx="44" ry="14"/>
+    <ellipse cx="560" cy="90" rx="60" ry="16"/><ellipse cx="590" cy="102" rx="38" ry="12"/>
+    <ellipse cx="360" cy="200" rx="50" ry="12"/>
+  </g>
+  <g fill="#fff" opacity=".8">
+    <circle cx="80" cy="60" r="2"/><circle cx="240" cy="40" r="2"/><circle cx="480" cy="70" r="2"/><circle cx="640" cy="50" r="2"/><circle cx="360" cy="120" r="1.6"/>
+  </g>
+
+  <!-- BACKGROUND: trees, fence, UFO -->
+  <g>
+    <path d="M70 560 L70 470 L40 470 L70 420 L52 420 L78 372 L104 420 L86 420 L114 470 L84 470 L84 560 Z" fill="#2f5f3f"/>
+    <rect x="68" y="540" width="16" height="30" fill="#5a3d20"/>
+    <circle cx="660" cy="430" r="60" fill="#3f7f4f"/><circle cx="630" cy="450" r="40" fill="#4c8f5a"/>
+    <rect x="652" y="470" width="16" height="90" fill="#5a3d20"/>
+    <g id="ufo">
+      <ellipse cx="640" cy="500" rx="52" ry="14" fill="#8a9ab0"/>
+      <ellipse cx="640" cy="492" rx="30" ry="12" fill="#b8d8e8"/>
+      <circle cx="616" cy="502" r="4" fill="#ffe98a"/><circle cx="640" cy="506" r="4" fill="#ffe98a"/><circle cx="664" cy="502" r="4" fill="#ffe98a"/>
+    </g>
+    <g stroke="#8a6a4a" stroke-width="8">
+      <path d="M0 560 h720"/><path d="M40 540 v30"/><path d="M120 540 v30"/><path d="M200 540 v30"/><path d="M520 540 v30"/><path d="M600 540 v30"/><path d="M680 540 v30"/>
+    </g>
+  </g>
+
+  <!-- GRASS -->
+  <rect x="0" y="560" width="720" height="340" fill="url(#grass)"/>
+
+  <!-- HANGING SIGN -->
+  <g>
+    <path d="M200 0 V96" stroke="#5a3d20" stroke-width="8"/>
+    <path d="M520 0 V96" stroke="#5a3d20" stroke-width="8"/>
+    <rect x="140" y="90" width="440" height="210" rx="14" fill="url(#wood)" stroke="#3a2712" stroke-width="6"/>
+    <rect x="150" y="98" width="420" height="30" rx="10" fill="#fff" opacity=".14"/>
+    <g fill="#3a2712">
+      <circle cx="172" cy="120" r="7"/><circle cx="160" cy="136" r="5"/><circle cx="176" cy="140" r="5"/><circle cx="188" cy="132" r="5"/>
+      <circle cx="548" cy="120" r="7"/><circle cx="560" cy="136" r="5"/><circle cx="544" cy="140" r="5"/><circle cx="532" cy="132" r="5"/>
+    </g>
+    <text x="362" y="150" font-size="40" fill="#2a1c12" text-anchor="middle">CONCESSION STAND</text>
+    <text x="360" y="147" font-size="40" fill="#f5e6c8" text-anchor="middle">CONCESSION STAND</text>
+    <path d="M180 170 h360 l-16 26 h-328 Z" fill="#e8d8b8" stroke="#8a6a4a" stroke-width="3"/>
+    <text x="360" y="190" font-size="20" fill="#6d4522" text-anchor="middle">CARDS &amp; UPGRADES</text>
+    <text x="360" y="226" font-size="17" fill="#f5e6c8" text-anchor="middle">BOOSTERS • SPECIALS • SNACKS</text>
+    <text x="360" y="252" font-size="17" fill="#f5e6c8" text-anchor="middle">BUY • TRADE • POWER UP!</text>
+  </g>
+
+  <!-- AWNING -->
+  <g>
+    <rect x="120" y="300" width="480" height="60" fill="#fff6e0"/>
+    <g fill="#d8402f">
+      <rect x="120" y="300" width="60" height="60"/><rect x="240" y="300" width="60" height="60"/>
+      <rect x="360" y="300" width="60" height="60"/><rect x="480" y="300" width="60" height="60"/><rect x="600" y="300" width="0" height="0"/>
+    </g>
+    <g fill="#d8402f"><path d="M120 360 h60 l-30 26 Z"/><path d="M240 360 h60 l-30 26 Z"/><path d="M360 360 h60 l-30 26 Z"/><path d="M480 360 h60 l-30 26 Z"/><path d="M600 360 h0 l0 0 Z"/></g>
+    <g fill="#fff6e0"><path d="M180 360 h60 l-30 26 Z"/><path d="M300 360 h60 l-30 26 Z"/><path d="M420 360 h60 l-30 26 Z"/><path d="M540 360 h60 l-30 26 Z"/></g>
+    <rect x="120" y="298" width="480" height="6" fill="#2a1c12" opacity=".5"/>
+  </g>
+
+  <!-- STAND BODY -->
+  <g>
+    <rect x="140" y="380" width="440" height="300" fill="url(#woodDark)"/>
+    <rect x="140" y="380" width="26" height="300" fill="url(#wood)"/>
+    <rect x="554" y="380" width="26" height="300" fill="url(#wood)"/>
+    <!-- string lights -->
+    <path d="M150 396 q210 26 420 0" stroke="#3a2712" stroke-width="3" fill="none"/>
+    <g>
+      <circle class="bulb" cx="190" cy="404" r="6" fill="#ffe98a"/><circle class="bulb" style="animation-delay:.3s" cx="250" cy="410" r="6" fill="#ffe98a"/>
+      <circle class="bulb" style="animation-delay:.6s" cx="310" cy="413" r="6" fill="#ffe98a"/><circle class="bulb" style="animation-delay:.9s" cx="370" cy="413" r="6" fill="#ffe98a"/>
+      <circle class="bulb" style="animation-delay:1.2s" cx="430" cy="410" r="6" fill="#ffe98a"/><circle class="bulb" style="animation-delay:1.5s" cx="490" cy="404" r="6" fill="#ffe98a"/>
+    </g>
+    <circle id="standGlow" cx="360" cy="470" r="150" fill="url(#lamp)"/>
+    <!-- left shelves with goods -->
+    <g>
+      <rect x="176" y="440" width="110" height="12" fill="#8a6a4a"/>
+      <rect x="176" y="500" width="110" height="12" fill="#8a6a4a"/>
+      <rect x="182" y="414" width="26" height="26" rx="4" fill="#7ab0ff" stroke="#2a1c12" stroke-width="2"/>
+      <rect x="214" y="414" width="26" height="26" rx="4" fill="#ffd23e" stroke="#2a1c12" stroke-width="2"/>
+      <rect x="246" y="414" width="26" height="26" rx="4" fill="#7ec850" stroke="#2a1c12" stroke-width="2"/>
+      <rect x="182" y="474" width="26" height="26" rx="4" fill="#ff7ab0" stroke="#2a1c12" stroke-width="2"/>
+      <rect x="214" y="474" width="26" height="26" rx="4" fill="#e04a3a" stroke="#2a1c12" stroke-width="2"/>
+      <rect x="246" y="474" width="26" height="26" rx="4" fill="#c9a06a" stroke="#2a1c12" stroke-width="2"/>
+    </g>
+    <!-- popcorn machine -->
+    <g>
+      <rect x="470" y="430" width="86" height="90" rx="8" fill="#d8402f" stroke="#2a1c12" stroke-width="3"/>
+      <rect x="478" y="440" width="70" height="52" rx="6" fill="#fff6e0"/>
+      <g fill="#fff"><circle cx="492" cy="456" r="8"/><circle cx="508" cy="450" r="9"/><circle cx="524" cy="456" r="8"/><circle cx="500" cy="468" r="8"/><circle cx="518" cy="468" r="8"/></g>
+      <rect x="466" y="424" width="94" height="12" rx="6" fill="#fff6e0" stroke="#2a1c12" stroke-width="2"/>
+      <g fill="#d8402f"><rect x="470" y="424" width="14" height="12"/><rect x="498" y="424" width="14" height="12"/><rect x="526" y="424" width="14" height="12"/></g>
+      <rect x="486" y="520" width="54" height="14" rx="4" fill="#8a2418"/>
+    </g>
+    <!-- CLERK raccoon -->
+    <g id="clerk">
+      <path id="armL" d="M300 560 L262 500" stroke="#2a1c12" stroke-width="40" stroke-linecap="round" fill="none"/>
+      <path id="armLb" d="M300 560 L262 500" stroke="#9e9e9e" stroke-width="32" stroke-linecap="round" fill="none"/>
+      <path id="armR" d="M420 560 L458 500" stroke="#2a1c12" stroke-width="40" stroke-linecap="round" fill="none"/>
+      <path id="armRb" d="M420 560 L458 500" stroke="#9e9e9e" stroke-width="32" stroke-linecap="round" fill="none"/>
+      <circle cx="262" cy="496" r="16" fill="#757575" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="458" cy="496" r="16" fill="#757575" stroke="#2a1c12" stroke-width="3"/>
+      <ellipse cx="360" cy="580" rx="86" ry="70" fill="#9e9e9e" stroke="#2a1c12" stroke-width="4"/>
+      <ellipse cx="360" cy="590" rx="56" ry="52" fill="#f5f0e1" stroke="#2a1c12" stroke-width="3"/>
+      <g fill="#8a6a4a"><circle cx="360" cy="586" r="8"/><circle cx="348" cy="574" r="5"/><circle cx="360" cy="570" r="5"/><circle cx="372" cy="574" r="5"/></g>
+      <circle cx="318" cy="452" r="20" fill="#9e9e9e" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="402" cy="452" r="20" fill="#9e9e9e" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="318" cy="452" r="10" fill="#5a4636"/><circle cx="402" cy="452" r="10" fill="#5a4636"/>
+      <circle cx="360" cy="480" r="58" fill="#9e9e9e" stroke="#2a1c12" stroke-width="4"/>
+      <ellipse cx="360" cy="472" rx="42" ry="20" fill="#33241a"/>
+      <circle cx="342" cy="474" r="14" fill="#fff" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="378" cy="474" r="14" fill="#fff" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="343" cy="476" r="6" fill="#222"/><circle cx="379" cy="476" r="6" fill="#222"/>
+      <circle cx="342" cy="474" r="18" fill="none" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="378" cy="474" r="18" fill="none" stroke="#2a1c12" stroke-width="3"/>
+      <path d="M360 474 h0" stroke="#2a1c12" stroke-width="3"/>
+      <path d="M324 474 L318 470 M396 474 L402 470" stroke="#2a1c12" stroke-width="3"/>
+      <ellipse cx="360" cy="506" rx="22" ry="16" fill="#f5e6c8" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="360" cy="500" r="7" fill="#2a1c12"/>
+    </g>
+    <!-- counter -->
+    <rect x="120" y="640" width="480" height="70" rx="10" fill="url(#plank)" stroke="#2a1c12" stroke-width="5"/>
+    <rect x="126" y="646" width="468" height="18" rx="8" fill="#fff" opacity=".15"/>
+    <!-- gadget on counter -->
+    <g>
+      <rect x="470" y="600" width="60" height="40" rx="8" fill="#5a8f5a" stroke="#2a1c12" stroke-width="3"/>
+      <circle cx="500" cy="620" r="12" fill="#b8e8b8"/><circle cx="500" cy="620" r="5" fill="#2a5a2a"/>
+    </g>
+    <!-- counter front + bunting -->
+    <rect x="140" y="710" width="440" height="90" fill="url(#wood)"/>
+    <g stroke="#3a2712" stroke-width="3"><path d="M140 712 q220 18 440 0" fill="none"/></g>
+    <g>
+      <path d="M170 716 l14 26 l14 -26 Z" fill="#d8402f"/><path d="M220 720 l14 26 l14 -26 Z" fill="#ffd23e"/>
+      <path d="M270 723 l14 26 l14 -26 Z" fill="#7ab0ff"/><path d="M320 725 l14 26 l14 -26 Z" fill="#7ec850"/>
+      <path d="M370 725 l14 26 l14 -26 Z" fill="#ff7ab0"/><path d="M420 723 l14 26 l14 -26 Z" fill="#d8402f"/>
+      <path d="M470 720 l14 26 l14 -26 Z" fill="#ffd23e"/><path d="M520 716 l14 26 l14 -26 Z" fill="#7ab0ff"/>
+    </g>
+    <!-- crates left -->
+    <g stroke="#2a1c12" stroke-width="4">
+      <rect x="60" y="640" width="90" height="70" rx="6" fill="#c9a06a"/>
+      <rect x="70" y="570" width="80" height="70" rx="6" fill="#a9743f"/>
+      <path d="M60 640 l90 70 M150 640 l-90 70" stroke="#8a6a4a" stroke-width="4"/>
+    </g>
+    <!-- potted plant right -->
+    <g>
+      <path d="M620 700 h60 l-8 40 h-44 Z" fill="#b0563a" stroke="#2a1c12" stroke-width="3"/>
+      <g fill="#4c8f3f"><ellipse cx="650" cy="668" rx="10" ry="26"/><ellipse cx="632" cy="676" rx="9" ry="20" transform="rotate(-24 632 676)"/><ellipse cx="668" cy="676" rx="9" ry="20" transform="rotate(24 668 676)"/></g>
+      <circle cx="650" cy="652" r="8" fill="#ff7ab0"/>
+    </g>
+  </g>
+
+  <!-- ================= SHOP UI PANEL ================= -->
+  <g>
+    <rect x="26" y="880" width="668" height="656" rx="18" fill="url(#panel)" stroke="#1a3a46" stroke-width="6"/>
+    <rect x="34" y="888" width="652" height="24" rx="10" fill="#fff" opacity=".12"/>
+    <g fill="#8ab0c0"><circle cx="44" cy="900" r="6"/><circle cx="676" cy="900" r="6"/><circle cx="44" cy="1516" r="6"/><circle cx="676" cy="1516" r="6"/></g>
+    <!-- banner -->
+    <path d="M180 916 h360 l-14 26 h-332 Z" fill="#e8d8b8" stroke="#8a6a4a" stroke-width="3"/>
+    <text x="360" y="936" font-size="22" fill="#6d4522" text-anchor="middle">SELECT CARDS TO BUY</text>
+    <text x="360" y="962" font-size="13" fill="#cfe8f0" text-anchor="middle">TAP TO PURCHASE • UPGRADE YOUR SQUAD</text>
+    <!-- slots -->
+    <g>
+      <!-- row1 -->
+      <g>
+        <rect x="44" y="984" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="54" y="994" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="119" y="1064" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="119" y="1136" font-size="17" fill="#ffd23e" text-anchor="middle">[100 ●]</text>
+        <text x="119" y="1158" font-size="12" fill="#cfe8f0" text-anchor="middle">TAP TO BUY</text>
+      </g>
+      <g>
+        <rect x="208" y="984" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="218" y="994" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="283" y="1064" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="283" y="1136" font-size="17" fill="#ffd23e" text-anchor="middle">[100 ●]</text>
+        <text x="283" y="1158" font-size="12" fill="#cfe8f0" text-anchor="middle">TAP TO BUY</text>
+      </g>
+      <g>
+        <rect x="372" y="984" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="382" y="994" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="447" y="1064" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="447" y="1136" font-size="17" fill="#ffd23e" text-anchor="middle">[150 ●]</text>
+        <text x="447" y="1158" font-size="12" fill="#cfe8f0" text-anchor="middle">TAP TO BUY</text>
+      </g>
+      <g>
+        <rect x="536" y="984" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="546" y="994" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="611" y="1064" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="611" y="1136" font-size="17" fill="#ffd23e" text-anchor="middle">[200 ●]</text>
+        <text x="611" y="1158" font-size="12" fill="#cfe8f0" text-anchor="middle">BUY</text>
+      </g>
+      <!-- row2 -->
+      <g>
+        <rect x="44" y="1190" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="54" y="1200" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="119" y="1270" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="119" y="1342" font-size="17" fill="#ffd23e" text-anchor="middle">[100 ●]</text>
+        <text x="119" y="1364" font-size="12" fill="#cfe8f0" text-anchor="middle">TAP TO BUY</text>
+      </g>
+      <g>
+        <rect x="208" y="1190" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="218" y="1200" width="130" height="120" rx="8" fill="#e8d8b8" stroke="#8a6a4a" stroke-width="3"/>
+        <g transform="rotate(-8 268 1260)"><rect x="240" y="1216" width="56" height="80" rx="6" fill="#f5e6c8" stroke="#2a1c12" stroke-width="2"/><circle cx="268" cy="1244" r="14" fill="#9e9e9e"/><rect x="252" y="1266" width="32" height="6" fill="#8a6a4a"/></g>
+        <g transform="rotate(8 298 1260)"><rect x="272" y="1216" width="56" height="80" rx="6" fill="#f5e6c8" stroke="#2a1c12" stroke-width="2"/><circle cx="300" cy="1244" r="14" fill="#8d8d8d"/><rect x="284" y="1266" width="32" height="6" fill="#8a6a4a"/></g>
+        <text x="283" y="1342" font-size="17" fill="#ffd23e" text-anchor="middle">[150 ●]</text>
+        <text x="283" y="1364" font-size="12" fill="#cfe8f0" text-anchor="middle">BUY</text>
+      </g>
+      <g>
+        <rect x="372" y="1190" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="382" y="1200" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="447" y="1270" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="447" y="1342" font-size="17" fill="#ffd23e" text-anchor="middle">[200 ●]</text>
+        <text x="447" y="1364" font-size="12" fill="#cfe8f0" text-anchor="middle">BUY</text>
+      </g>
+      <g>
+        <rect x="536" y="1190" width="150" height="190" rx="12" fill="url(#slot)" stroke="#2a5a6a" stroke-width="3"/>
+        <rect x="546" y="1200" width="130" height="120" rx="8" fill="none" stroke="#cfe8f0" stroke-width="3" stroke-dasharray="8 6"/>
+        <text x="611" y="1270" font-size="44" fill="#cfe8f0" text-anchor="middle">?</text>
+        <text x="611" y="1342" font-size="17" fill="#ffd23e" text-anchor="middle">[200 ●]</text>
+        <text x="611" y="1364" font-size="12" fill="#cfe8f0" text-anchor="middle">TAP TO BUY</text>
+      </g>
+    </g>
+    <!-- buttons -->
+    <g>
+      <rect x="150" y="1420" width="240" height="52" rx="12" fill="#e8b83a" stroke="#8a6a1a" stroke-width="4"/>
+      <text x="270" y="1452" font-size="18" fill="#5a3d10" text-anchor="middle">REFRESH CARDS (20)</text>
+      <rect x="430" y="1420" width="140" height="52" rx="12" fill="#4a8fa0" stroke="#2a5a6a" stroke-width="4"/>
+      <text x="500" y="1452" font-size="18" fill="#eaf6fa" text-anchor="middle">DONE</text>
+    </g>
+  </g>
+
+  <rect width="720" height="1560" fill="url(#vig)"/>
+</svg>
