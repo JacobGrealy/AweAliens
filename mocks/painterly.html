@@ -8,8 +8,8 @@
 <body>
 <canvas id="c" width="720" height="1560"></canvas>
 <script type="module">
-import { Paint } from './paint.js?v=5';
-import { paintShop, paintRest, paintLocker, paintLostFound, paintMap } from './pscenes.js?v=5';
+import { Paint } from './paint.js?v=6';
+import { paintShop, paintRest, paintLocker, paintLostFound, paintMap } from './pscenes.js?v=6';
 const qs = new URLSearchParams(location.search);
 const s = qs.get('s') || 'shop';
 const clean = (qs.get('style') || 'digital') !== 'paint';

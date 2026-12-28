@@ -3,7 +3,7 @@
 // opaque painted materials, dappled canopy, atmospheric haze, broken seams,
 // finished props, and a legible zoo map. Each fn: (P: Paint, w, h).
 
-import { mixc, rgba } from './paint.js?v=5';
+import { mixc, rgba } from './paint.js?v=6';
 
 const OL = 0x2a1c12;
 const HORIZON = 400;
@@ -175,9 +175,8 @@ export function paintShop(P, w, h) {
   P.celEllipse(220, 1400, 42, 64, 0x8d8d8d, OL, 4);  // right leg
   P.celEllipse(116, 1462, 50, 26, 0x757575, OL, 4);  // left foot
   P.celEllipse(224, 1462, 50, 26, 0x757575, OL, 4);  // right foot
-  // striped tail (behind body)
-  [[96, 1352], [64, 1318], [40, 1272], [28, 1224]].forEach(([tx, ty], i) =>
-    P.cel(tx, ty, 34 - i * 3, i % 2 ? 0x6f6f6f : 0x9e9e9e, OL, 3.5));
+  // striped tail (behind body) — single tapered limb with rings
+  P.capsule(96, 1352, 28, 1224, 32, 16, 0x9e9e9e, OL, 3.5, [0.3, 0.55, 0.8]);
   P.cel(170, 1240, 140, 0x8d8d8d, OL, 5);            // torso (overlaps head)
   P.celEllipse(170, 1280, 100, 110, 0xf5f0e1);       // apron
   P.cel(170, 1040, 110, 0x9e9e9e, OL, 5);            // head (connected to torso)
@@ -190,15 +189,11 @@ export function paintShop(P, w, h) {
   P.cel(170, 1086, 13, 0x2a1c12, OL, 2.5);           // nose
   P.celEllipse(170, 930, 74, 32, 0xd8402f);          // cap crown
   P.celEllipse(170, 950, 88, 20, 0xb2342a);          // brim
-  // arms as tapering limb chains (not sticks)
-  P.cel(100, 1180, 26, 0x8d8d8d, OL, 4);
-  P.cel(70, 1230, 22, 0x8d8d8d, OL, 4);
-  P.cel(56, 1270, 18, 0x8d8d8d, OL, 4);
-  P.cel(52, 1284, 16, 0x757575, OL, 3.5);            // left hand
-  P.cel(296, 1160, 26, 0x8d8d8d, OL, 4);
-  P.cel(326, 1115, 22, 0x8d8d8d, OL, 4);
-  P.cel(342, 1078, 18, 0x8d8d8d, OL, 4);
-  P.cel(342, 1052, 26, 0x757575, OL, 4);             // paw resting on counter
+  // arms as single tapered limbs (one silhouette each, not stacked circles)
+  P.capsule(100, 1180, 52, 1284, 26, 15, 0x8d8d8d, OL, 4);
+  P.cel(50, 1288, 15, 0x757575, OL, 3.5);            // left hand
+  P.capsule(296, 1160, 342, 1078, 24, 15, 0x8d8d8d, OL, 4);
+  P.cel(344, 1052, 26, 0x757575, OL, 4);             // paw resting on counter
   // --- comic speech bubble (points at Rascal) ---
   P.bubble(30, 830, 214, 92, 150, 950, 'FRESH SNACKS!!');
   // --- foreground framing ---

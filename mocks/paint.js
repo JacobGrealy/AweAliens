@@ -371,6 +371,43 @@ export class Paint {
     g.restore();
   }
 
+  /** Single continuous tapered limb (stadium with two radii): one silhouette,
+   *  one outline — so arms/legs/tail read as one form, not stacked circles.
+   *  Optional `bands` = t-positions for perpendicular dark rings (tail). */
+  capsule(x0, y0, x1, y1, r0, r1, col, line = 0x2a1c12, lw = 4, bands = null) {
+    const g = this.g;
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    const path = () => {
+      g.beginPath();
+      g.arc(x0, y0, r0, ang + Math.PI / 2, ang + Math.PI * 1.5);
+      g.arc(x1, y1, r1, ang - Math.PI / 2, ang + Math.PI / 2);
+      g.closePath();
+    };
+    g.save();
+    path(); g.clip();
+    const xs = Math.min(x0 - r0, x1 - r1) - 4, ys = Math.min(y0 - r0, y1 - r1) - 4;
+    const xe = Math.max(x0 + r0, x1 + r1) + 4, ye = Math.max(y0 + r0, y1 + r1) + 4;
+    const lg = g.createLinearGradient(xs, ys, xe, ye);
+    lg.addColorStop(0, rgba(mixc(col, 0xffffff, this.clean ? 0.4 : 0.3), 1));
+    lg.addColorStop(0.5, rgba(col, 1));
+    lg.addColorStop(1, rgba(mixc(col, COOL, 0.5), 1));
+    g.fillStyle = lg; g.fillRect(xs, ys, xe - xs, ye - ys);
+    if (bands) {
+      g.fillStyle = rgba(0x5f5f5f, 0.9);
+      for (const t of bands) {
+        const cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t;
+        const r = r0 + (r1 - r0) * t;
+        g.save(); g.translate(cx, cy); g.rotate(ang + Math.PI / 2);
+        g.fillRect(-r, -r * 0.18, r * 2, r * 0.36);
+        g.restore();
+      }
+    }
+    g.restore();
+    path();
+    g.strokeStyle = rgba(line, this.clean ? 0.9 : 0.7); g.lineWidth = lw; g.lineJoin = 'round';
+    g.stroke();
+  }
+
   celBox(x, y, w, h, col, r = 8, line = 0x2a1c12, lw = 4) {
     const g = this.g;
     if (this.clean) {
