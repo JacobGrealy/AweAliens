@@ -3,7 +3,7 @@
 // opaque painted materials, dappled canopy, atmospheric haze, broken seams,
 // finished props, and a legible zoo map. Each fn: (P: Paint, w, h).
 
-import { mixc } from './paint.js?v=3';
+import { mixc, rgba } from './paint.js?v=5';
 
 const OL = 0x2a1c12;
 const HORIZON = 400;
@@ -22,47 +22,85 @@ function trap(P, poly, col, o = {}) {
 }
 
 function sky(P, w) {
-  // soft horizontal sky + haze at horizon (no vertical scanlines)
-  P.area(0, 0, w, HORIZON, 0x8fd0f2, { dir: 'h', spacing: 12, jit: 0.1, alpha: 0.45, width: 16 });
-  P.area(0, HORIZON * 0.45, w, HORIZON * 0.55, 0xcfe9fb, { dir: 'h', spacing: 12, jit: 0.1, alpha: 0.4, width: 16 });
-  P.haze(w, HORIZON - 90, HORIZON, 0xe8f4fb, 0.2);
-  P.light(96, 96, 120, 0xfff2a0, 0.22);
-  P.disc(96, 96, 26, 0xfff2a0, { alpha: 0.6, spacing: 6 });
+  const g = P.g;
+  // opaque vertical sky so the page bg never muddies it
+  const sg = g.createLinearGradient(0, 0, 0, HORIZON);
+  sg.addColorStop(0, '#3f9be0');
+  sg.addColorStop(0.55, '#8fd0f2');
+  sg.addColorStop(1, '#d8f0fb');
+  g.fillStyle = sg; g.fillRect(0, 0, w, HORIZON);
+  P.light(96, 96, 150, 0xfff2a0, 0.35);
+  P.disc(96, 96, 26, 0xfff6c0, { alpha: 0.95, spacing: 6 });
   for (const [cx, cy, s] of [[320, 84, 26], [580, 140, 19], [180, 170, 15]]) {
-    for (let i = 0; i < 4; i++) P.disc(cx + (i - 1.5) * s * 0.7, cy + (i % 2) * 4, s * (0.8 - Math.abs(i - 1.5) * 0.15), 0xffffff, { alpha: 0.35, spacing: 6 });
+    for (let i = 0; i < 4; i++) P.disc(cx + (i - 1.5) * s * 0.7, cy + (i % 2) * 4, s * (0.8 - Math.abs(i - 1.5) * 0.15), 0xffffff, { alpha: 0.85, spacing: 6 });
   }
+  P.haze(w, HORIZON - 90, HORIZON, 0xe8f4fb, 0.25);
 }
 
 function groundAndPath(P, w, h, focalX) {
+  const g = P.g;
+  // opaque lawn base: cool horizon -> warm sunlit foreground
+  const bg = g.createLinearGradient(0, HORIZON, 0, h);
+  bg.addColorStop(0, '#57a33a');
+  bg.addColorStop(0.5, '#6fbf44');
+  bg.addColorStop(1, '#8ad45e');
+  g.fillStyle = bg; g.fillRect(0, HORIZON, w, h - HORIZON);
+  // mow bands as SOFT alpha stripes (no hard vector edges)
   let y = HORIZON, flip = false;
   while (y < h) {
     const t = (y - HORIZON) / (h - HORIZON);
     const bh = 16 + t * 64;
-    P.area(0, y, w, bh, flip ? 0x8ad45e : 0x6fbf44, { dir: 'h', spacing: 9, jit: 0.18, alpha: 0.5, width: 11 });
+    const bc = flip ? 0x8ad45e : 0x6fbf44;
+    const bgr = g.createLinearGradient(0, y, 0, y + bh);
+    bgr.addColorStop(0, rgba(bc, 0));
+    bgr.addColorStop(0.5, rgba(bc, 0.3));
+    bgr.addColorStop(1, rgba(bc, 0));
+    g.fillStyle = bgr; g.fillRect(0, y, w, bh);
     flip = !flip;
     y += bh;
   }
-  trap(P, [[focalX - 45, HORIZON + 40], [focalX + 45, HORIZON + 40], [focalX + 210, h], [focalX - 210, h]], 0xd9b98a, { dir: 'h', spacing: 10, jit: 0.2, alpha: 0.45, width: 11 });
-  // break the seam: grass tufts + bleed strokes along both path edges
+  // scattered grass blades for texture
+  for (let i = 0; i < 220; i++) {
+    const bx = P.rand() * w, by = HORIZON + 20 + P.rand() * (h - HORIZON - 20);
+    const s = 4 + P.rand() * 8;
+    P.stroke(bx, by, bx + (P.rand() - 0.5) * 4, by - s, 2, P.rand() > 0.5 ? 0x4c8f2f : 0x9ade6a, 0.5);
+  }
+  // dirt path with pebble texture
+  g.save();
+  g.beginPath();
+  g.moveTo(focalX - 45, HORIZON + 40); g.lineTo(focalX + 45, HORIZON + 40);
+  g.lineTo(focalX + 210, h); g.lineTo(focalX - 210, h);
+  g.closePath(); g.clip();
+  const pg = g.createLinearGradient(0, HORIZON, 0, h);
+  pg.addColorStop(0, '#c9a877'); pg.addColorStop(1, '#e0c49a');
+  g.fillStyle = pg; g.fillRect(0, HORIZON, w, h - HORIZON);
+  for (let i = 0; i < 60; i++) {
+    const t = P.rand();
+    const px = focalX + (P.rand() - 0.5) * 2 * (45 + 165 * t);
+    const py = HORIZON + 40 + (h - HORIZON - 40) * t;
+    g.fillStyle = rgba(P.rand() > 0.5 ? 0xb08d5e : 0xf0dcb8, 0.5);
+    g.beginPath(); g.ellipse(px, py, 3 + P.rand() * 5, 2 + P.rand() * 3, 0, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  // grass blades bleeding over both path edges
   for (let i = 0; i < 30; i++) {
     const t = i / 30;
     const yy = HORIZON + 40 + (h - HORIZON - 40) * t;
     const half = 45 + (210 - 45) * t;
-    P.stroke(focalX - half, yy, focalX - half - 16, yy + 9, 7, 0x6fbf44, 0.4);
-    P.stroke(focalX + half, yy, focalX + half + 16, yy + 9, 7, 0x6fbf44, 0.4);
+    P.stroke(focalX - half, yy, focalX - half - 14, yy + 8, 5, 0x6fbf44, 0.7);
+    P.stroke(focalX + half, yy, focalX + half + 14, yy + 8, 5, 0x6fbf44, 0.7);
     if (i % 3 === 0) {
-      P.stroke(focalX - half - 6, yy + 4, focalX - half - 10, yy - 12, 4, 0x4c8f2f, 0.6);
-      P.stroke(focalX + half + 6, yy + 4, focalX + half + 10, yy - 12, 4, 0x4c8f2f, 0.6);
+      P.stroke(focalX - half - 6, yy + 4, focalX - half - 10, yy - 12, 3, 0x4c8f2f, 0.8);
+      P.stroke(focalX + half + 6, yy + 4, focalX + half + 10, yy - 12, 3, 0x4c8f2f, 0.8);
     }
   }
-  // value structure: cool/dark horizon -> warm/sunlit foreground (light from top-left)
-  const gg = P.g.createLinearGradient(0, HORIZON, 0, h);
+  // value structure + horizon haze
+  const gg = g.createLinearGradient(0, HORIZON, 0, h);
   gg.addColorStop(0, 'rgba(42,36,64,0.20)');
   gg.addColorStop(0.45, 'rgba(0,0,0,0)');
   gg.addColorStop(1, 'rgba(255,242,160,0.12)');
-  P.g.fillStyle = gg;
-  P.g.fillRect(0, HORIZON, w, h - HORIZON);
-  // atmospheric haze so the distance recedes behind the crisp focal subject
+  g.fillStyle = gg;
+  g.fillRect(0, HORIZON, w, h - HORIZON);
   P.haze(w, HORIZON - 40, HORIZON + 30, 0xdfeef7, 0.18);
 }
 
@@ -129,12 +167,17 @@ export function paintShop(P, w, h) {
   });
   // counter front
   P.celBox(SX - 12, 1040, SW + 24, 80, 0x8a5a33, 10, OL, 5);
+  P.cel(SX + 4, 1080, 7, 0x5a4636, OL, 2);
+  P.cel(SX + SW - 4, 1080, 7, 0x5a4636, OL, 2);
   // --- Rascal: bottom-left foreground anchor, full anatomy ---
   P.contact(170, 1480, 300, 50, 0.3);
   P.celEllipse(120, 1400, 42, 64, 0x8d8d8d, OL, 4);  // left leg
   P.celEllipse(220, 1400, 42, 64, 0x8d8d8d, OL, 4);  // right leg
   P.celEllipse(116, 1462, 50, 26, 0x757575, OL, 4);  // left foot
   P.celEllipse(224, 1462, 50, 26, 0x757575, OL, 4);  // right foot
+  // striped tail (behind body)
+  [[96, 1352], [64, 1318], [40, 1272], [28, 1224]].forEach(([tx, ty], i) =>
+    P.cel(tx, ty, 34 - i * 3, i % 2 ? 0x6f6f6f : 0x9e9e9e, OL, 3.5));
   P.cel(170, 1240, 140, 0x8d8d8d, OL, 5);            // torso (overlaps head)
   P.celEllipse(170, 1280, 100, 110, 0xf5f0e1);       // apron
   P.cel(170, 1040, 110, 0x9e9e9e, OL, 5);            // head (connected to torso)

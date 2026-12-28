@@ -8,16 +8,18 @@
 <body>
 <canvas id="c" width="720" height="1560"></canvas>
 <script type="module">
-import { Paint } from './paint.js?v=3';
-import { paintShop, paintRest, paintLocker, paintLostFound, paintMap } from './pscenes.js?v=3';
-const s = new URLSearchParams(location.search).get('s') || 'shop';
+import { Paint } from './paint.js?v=5';
+import { paintShop, paintRest, paintLocker, paintLostFound, paintMap } from './pscenes.js?v=5';
+const qs = new URLSearchParams(location.search);
+const s = qs.get('s') || 'shop';
+const clean = (qs.get('style') || 'digital') !== 'paint';
 const seed = { shop: 11, rest: 22, locker: 33, lostfound: 44, map: 55 }[s] || 11;
 const fn = { shop: paintShop, rest: paintRest, locker: paintLocker, lostfound: paintLostFound, map: paintMap }[s] || paintShop;
 const ctx = document.getElementById('c').getContext('2d');
 ctx.fillStyle = '#0b2733';
 ctx.fillRect(0, 0, 720, 1560);
-fn(new Paint(ctx, seed), 720, 1560);
-document.title = 'Painterly — ' + s;
+fn(new Paint(ctx, seed, clean), 720, 1560);
+document.title = (clean ? 'Digital' : 'Painterly') + ' — ' + s;
 </script>
 </body>
 </html>

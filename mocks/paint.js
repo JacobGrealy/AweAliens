@@ -1,7 +1,10 @@
-// Painterly canvas renderer v2 — broken colour, varied strokes that follow form,
-// a single coherent light (warm lit / cool shadow), contact shadows, atmospheric
-// haze, dry-brush ink, directional tooth. Surfaces are BUILT from overlapping
-// irregular strokes, never flat fills or parallel scanlines.
+// Canvas renderer v3 — two modes from one composition layer.
+//  * painterly (clean=false): broken colour, clustered directional dabs, dry-brush
+//    ink, directional tooth. Surfaces built from irregular strokes.
+//  * digital  (clean=true):  smooth value/radial gradients, specular highlights,
+//    ambient occlusion, rim light, crisp consistent outlines. Polished mobile-game
+//    illustration look — detailed but never brushy or flat-vector.
+// One coherent light (warm top-left key, cool violet-blue shadow) in both modes.
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -22,27 +25,43 @@ const WARM = 0xfff2a0;
 const COOL = 0x2a2440; // shadows shift violet-blue, not black
 
 export class Paint {
-  constructor(ctx, seed = 7) { this.g = ctx; this.r = mulberry32(seed); }
+  constructor(ctx, seed = 7, clean = false) {
+    this.g = ctx; this.r = mulberry32(seed); this.clean = clean;
+  }
   rand() { return this.r(); }
 
   stroke(x0, y0, x1, y1, w, col, a = 0.6, bow = 0) {
     const g = this.g;
+    g.lineCap = 'round';
+    if (this.clean) {
+      g.strokeStyle = rgba(col, Math.min(a, 0.95));
+      g.lineWidth = w;
+      g.beginPath(); g.moveTo(x0, y0);
+      g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2, x1, y1);
+      g.stroke();
+      return;
+    }
     const mx = (x0 + x1) / 2 + (this.rand() - 0.5) * bow;
     const my = (y0 + y1) / 2 + (this.rand() - 0.5) * bow;
-    g.lineCap = 'round';
     g.strokeStyle = rgba(col, a);
     g.lineWidth = w;
     g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke();
   }
 
-  /** Clip to rect; lay a value gradient (cool/dark distance -> warm/light near)
-   *  then CLUSTERED directional dabs with per-stroke hue/value jitter. The dabs
-   *  are brushwork; the gradient gives depth. Never uniform grid rows. */
   area(x, y, w, h, col, o = {}) {
     const g = this.g;
     const { dir = 'h', spacing = 7, jit = 0.16, alpha = 0.5, width = 9 } = o;
     g.save();
     g.beginPath(); g.rect(x, y, w, h); g.clip();
+    if (this.clean) {
+      const gs = g.createLinearGradient(0, y, 0, y + h);
+      gs.addColorStop(0, rgba(mixc(col, COOL, 0.25), alpha));
+      gs.addColorStop(0.5, rgba(col, alpha));
+      gs.addColorStop(1, rgba(mixc(col, WARM, 0.2), alpha));
+      g.fillStyle = gs; g.fillRect(x, y, w, h);
+      g.restore();
+      return;
+    }
     const gs = g.createLinearGradient(0, y, 0, y + h);
     gs.addColorStop(0, rgba(mixc(col, COOL, 0.3), alpha * 0.9));
     gs.addColorStop(0.5, rgba(col, alpha * 0.9));
@@ -64,7 +83,6 @@ export class Paint {
     g.restore();
   }
 
-  /** Form-lit surface: base + warm top + cool bottom (single light from above). */
   surface(x, y, w, h, col, o = {}) {
     const a = o.alpha ?? 0.5;
     this.area(x, y, w, h, col, o);
@@ -72,11 +90,20 @@ export class Paint {
     this.area(x, y + h * 0.58, w, h * 0.42, mixc(col, COOL, 0.42), { ...o, alpha: a * 0.4, jit: 0.12 });
   }
 
-  /** Organic blob: wobbly clip + broken strokes + rim light + cool core. */
   disc(x, y, r, col, o = {}) {
     const g = this.g;
     const { jit = 0.16, alpha = 0.55, spacing = 7 } = o;
     g.save();
+    if (this.clean) {
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+      const rg = g.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+      rg.addColorStop(0, rgba(mixc(col, 0xffffff, 0.35), Math.min(1, alpha + 0.2)));
+      rg.addColorStop(0.6, rgba(col, alpha));
+      rg.addColorStop(1, rgba(mixc(col, COOL, 0.45), alpha));
+      g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
+      g.restore();
+      return;
+    }
     g.beginPath();
     const n = 18;
     let s = (x * 7 + y * 13) | 0;
@@ -94,7 +121,6 @@ export class Paint {
     this.area(x - r, y - r, r * 2, r * 0.8, mixc(col, WARM, 0.4), { dir: 'h', spacing, jit: 0.1, alpha: 0.25 });
     this.area(x - r, y + r * 0.4, r * 2, r * 0.7, mixc(col, COOL, 0.45), { dir: 'h', spacing, jit: 0.1, alpha: 0.25 });
     g.restore();
-    // rim light on the lit (upper-left) arc
     for (let i = 0; i < 6; i++) {
       const a0 = Math.PI * (1.02 + i * 0.07);
       this.stroke(x + Math.cos(a0) * r * 0.88, y + Math.sin(a0) * r * 0.88,
@@ -103,17 +129,23 @@ export class Paint {
     }
   }
 
-  /** Contact / cast shadow (cool, soft, offset down-right for a top-left key). */
   contact(x, y, w, h, a = 0.34) {
     const g = this.g;
     const ox = x + w * 0.06, oy = y + h * 0.1;
+    if (this.clean) {
+      const rg = g.createRadialGradient(ox, oy, 1, ox, oy, Math.max(w, h) / 2);
+      rg.addColorStop(0, rgba(COOL, a));
+      rg.addColorStop(1, rgba(COOL, 0));
+      g.fillStyle = rg;
+      g.beginPath(); g.ellipse(ox, oy, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
+      return;
+    }
     g.fillStyle = rgba(COOL, a);
     g.beginPath(); g.ellipse(ox, oy, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = rgba(COOL, a * 0.6);
     g.beginPath(); g.ellipse(ox, oy, w / 3, h / 3, 0, 0, Math.PI * 2); g.fill();
   }
 
-  /** Soft radial light pool. */
   light(x, y, r, col, a = 0.12) {
     const g = this.g;
     for (let i = 6; i > 0; i--) {
@@ -122,14 +154,34 @@ export class Paint {
     }
   }
 
-  /** Atmospheric haze band (desaturates distance). */
   haze(w, y0, y1, col = 0xdfeef7, a = 0.16) {
+    const g = this.g;
+    if (this.clean) {
+      const gg = g.createLinearGradient(0, y0, 0, y1);
+      gg.addColorStop(0, rgba(col, 0));
+      gg.addColorStop(0.5, rgba(col, a));
+      gg.addColorStop(1, rgba(col, 0));
+      g.fillStyle = gg; g.fillRect(0, y0, w, y1 - y0);
+      return;
+    }
     this.area(0, y0, w, y1 - y0, col, { dir: 'h', spacing: 11, jit: 0.08, alpha: a, width: 16 });
   }
 
-  /** Directional canvas tooth. */
   tooth(w, h, a = 0.05, count = null) {
     const g = this.g;
+    if (this.clean) {
+      // fine digital grain (speckle), not brush strokes
+      g.save();
+      g.globalCompositeOperation = 'overlay';
+      const n = count ?? (w * h) / 260;
+      for (let i = 0; i < n; i++) {
+        const x = this.rand() * w, y = this.rand() * h;
+        g.fillStyle = rgba(this.rand() > 0.5 ? 0xffffff : 0x000000, a * (0.4 + this.rand() * 0.8));
+        g.fillRect(x, y, 1.3, 1.3);
+      }
+      g.restore();
+      return;
+    }
     g.save();
     g.globalCompositeOperation = 'overlay';
     const n = count ?? (w * h) / 700;
@@ -142,9 +194,13 @@ export class Paint {
     g.restore();
   }
 
-  /** Dry-brush ink outline (broken, weight-varying). */
   inkCircle(x, y, r, col = 0x2a1c12, a = 0.5) {
     const g = this.g;
+    if (this.clean) {
+      g.strokeStyle = rgba(col, a); g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+      return;
+    }
     g.lineCap = 'round';
     const n = 26;
     for (let i = 0; i < n; i++) {
@@ -161,6 +217,12 @@ export class Paint {
   }
   inkLine(x0, y0, x1, y1, col = 0x2a1c12, a = 0.5, w = 3) {
     const g = this.g;
+    if (this.clean) {
+      g.lineCap = 'round';
+      g.strokeStyle = rgba(col, a); g.lineWidth = w;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      return;
+    }
     g.lineCap = 'round';
     const len = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.max(2, Math.floor(len / 14));
@@ -176,11 +238,27 @@ export class Paint {
     }
   }
 
-  /** Crisp-but-HAND-MADE cel disc: wobbly silhouette, lit body offset to the
-   *  top-left key, broken-colour dabs inside, warm wash + highlight, and a
-   *  dry-brush uneven outline (never a perfect circle stroke). */
   cel(x, y, r, col, line = 0x2a1c12, lw = 4) {
     const g = this.g;
+    if (this.clean) {
+      g.save();
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+      const rg = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.15, x, y, r * 1.05);
+      rg.addColorStop(0, rgba(mixc(col, 0xffffff, 0.45), 1));
+      rg.addColorStop(0.45, rgba(col, 1));
+      rg.addColorStop(1, rgba(mixc(col, COOL, 0.5), 1));
+      g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
+      g.fillStyle = rgba(COOL, 0.22);
+      g.beginPath(); g.ellipse(x + r * 0.1, y + r * 0.62, r * 0.8, r * 0.34, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = rgba(0xffffff, 0.5);
+      g.beginPath(); g.ellipse(x - r * 0.38, y - r * 0.45, r * 0.3, r * 0.16, -0.6, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.strokeStyle = rgba(line, 0.9); g.lineWidth = lw;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = rgba(mixc(col, 0xffffff, 0.7), 0.8); g.lineWidth = lw * 0.6;
+      g.beginPath(); g.arc(x, y, r * 0.94, Math.PI * 1.05, Math.PI * 1.55); g.stroke();
+      return;
+    }
     g.save();
     const n = 20;
     let s = (x * 7 + y * 13) | 0;
@@ -211,9 +289,24 @@ export class Paint {
     g.restore();
     this.inkCircle(x, y, r, line, 0.75);
   }
-  /** Same hand-made treatment for ellipses (mask, cap, apron). */
+
   celEllipse(x, y, rx, ry, col, line = 0x2a1c12, lw = 4) {
     const g = this.g;
+    if (this.clean) {
+      g.save();
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.clip();
+      const rg = g.createRadialGradient(x - rx * 0.35, y - ry * 0.4, Math.min(rx, ry) * 0.15, x, y, Math.max(rx, ry));
+      rg.addColorStop(0, rgba(mixc(col, 0xffffff, 0.4), 1));
+      rg.addColorStop(0.5, rgba(col, 1));
+      rg.addColorStop(1, rgba(mixc(col, COOL, 0.45), 1));
+      g.fillStyle = rg; g.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+      g.fillStyle = rgba(0xffffff, 0.45);
+      g.beginPath(); g.ellipse(x - rx * 0.35, y - ry * 0.45, rx * 0.4, ry * 0.22, -0.5, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.strokeStyle = rgba(line, 0.9); g.lineWidth = lw;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+      return;
+    }
     g.save();
     g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.clip();
     g.fillStyle = rgba(mixc(col, COOL, 0.42), 1); g.fillRect(x - rx, y - ry, rx * 2, ry * 2);
@@ -243,10 +336,17 @@ export class Paint {
       g.stroke();
     }
   }
-  /** Soft-edged painterly wash: overlapping low-alpha dabs, no gradient, no
-   *  crisp clip edge (for map zones / haze / light pools). */
+
   wash(x, y, r, col, a = 0.3) {
     const g = this.g;
+    if (this.clean) {
+      const rg = g.createRadialGradient(x, y, 1, x, y, r);
+      rg.addColorStop(0, rgba(col, a));
+      rg.addColorStop(1, rgba(col, 0));
+      g.fillStyle = rg;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      return;
+    }
     g.save();
     g.beginPath();
     const n = 16;
@@ -270,10 +370,32 @@ export class Paint {
     }
     g.restore();
   }
-  /** Hand-made cel box: wobbly silhouette, lit offset, broken-colour dabs,
-   *  warm top wash, dry-brush uneven outline (never a perfect rect stroke). */
+
   celBox(x, y, w, h, col, r = 8, line = 0x2a1c12, lw = 4) {
     const g = this.g;
+    if (this.clean) {
+      g.save();
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+      g.clip();
+      const vg = g.createLinearGradient(x, y, x, y + h);
+      vg.addColorStop(0, rgba(mixc(col, 0xffffff, 0.28), 1));
+      vg.addColorStop(0.4, rgba(col, 1));
+      vg.addColorStop(1, rgba(mixc(col, COOL, 0.45), 1));
+      g.fillStyle = vg; g.fillRect(x, y, w, h);
+      const hg = g.createLinearGradient(0, y, 0, y + h * 0.3);
+      hg.addColorStop(0, rgba(0xffffff, 0.35)); hg.addColorStop(1, rgba(0xffffff, 0));
+      g.fillStyle = hg; g.fillRect(x, y, w, h * 0.3);
+      const ag = g.createLinearGradient(0, y + h * 0.7, 0, y + h);
+      ag.addColorStop(0, rgba(COOL, 0)); ag.addColorStop(1, rgba(COOL, 0.3));
+      g.fillStyle = ag; g.fillRect(x, y + h * 0.7, w, h * 0.3);
+      g.restore();
+      g.strokeStyle = rgba(line, 0.9); g.lineWidth = lw;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+      g.stroke();
+      return;
+    }
     const j = () => (this.rand() - 0.5) * 5;
     g.save();
     g.beginPath();
@@ -303,9 +425,16 @@ export class Paint {
     g.restore();
     this.inkRect(x, y, w, h, line, 0.7, lw);
   }
-  /** Dry-brush uneven rectangle outline (broken, weight-varying segments). */
+
   inkRect(x, y, w, h, col = 0x2a1c12, a = 0.7, lw = 4) {
     const g = this.g;
+    if (this.clean) {
+      g.strokeStyle = rgba(col, a); g.lineWidth = lw; g.lineJoin = 'round';
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, Math.min(8, w / 4, h / 4)); else g.rect(x, y, w, h);
+      g.stroke();
+      return;
+    }
     g.lineCap = 'round';
     const seg = (x0, y0, x1, y1) => {
       const len = Math.hypot(x1 - x0, y1 - y0);
@@ -323,6 +452,7 @@ export class Paint {
     };
     seg(x, y, x + w, y); seg(x + w, y, x + w, y + h); seg(x + w, y + h, x, y + h); seg(x, y + h, x, y);
   }
+
   text(str, x, y, size, col, align = 'center', font = '"Arial Black","Verdana",sans-serif') {
     const g = this.g;
     g.fillStyle = rgba(col, 1);
@@ -330,15 +460,15 @@ export class Paint {
     g.textAlign = align; g.textBaseline = 'middle';
     g.fillText(str, x, y);
   }
-  /** Carved wooden sign plank with embossed (carved) lettering. */
+
   plaque(x, y, w, h, str, col = 0x8a5a33) {
     this.celBox(x, y, w, h, col, 10, 0x2a1c12, 5);
     const size = Math.min(h * 0.5, 32);
-    this.text(str, x + w / 2 + 2, y + h / 2 + 4, size, 0x2a1c12); // carved shadow
-    this.text(str, x + w / 2, y + h / 2 + 2, size, 0xfff2d0);      // lit face
+    this.text(str, x + w / 2 + 2, y + h / 2 + 4, size, 0x2a1c12);
+    this.text(str, x + w / 2, y + h / 2 + 2, size, 0xfff2d0);
     for (let i = 0; i < 3; i++) this.inkLine(x + 8, y + 6 + i * (h / 3), x + w - 8, y + 8 + i * (h / 3), 0x6d4c41, 0.3, 2);
   }
-  /** Comic speech bubble with tail + hand text. */
+
   bubble(x, y, w, h, tx, ty, str) {
     const g = this.g;
     g.fillStyle = rgba(0xffffff, 1);
