@@ -20,4 +20,5 @@ jobs:
           git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -m "Deploy $GITHUB_SHA"
           git remote add origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git
           git push -f origin gh-pages
-        env: { GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} }
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
