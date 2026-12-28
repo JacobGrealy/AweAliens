@@ -92,67 +92,76 @@ export function paintShop(P, w, h) {
   // --- soft painterly background ---
   sky(P, w);
   bushes(P, w);
-  groundAndPath(P, w, h, w * 0.62);
-  P.light(w * 0.55, 620, 300, 0xfff2a0, 0.1);
+  groundAndPath(P, w, h, 450);
+  P.light(450, 800, 340, 0xfff2a0, 0.1);
   // --- carved wooden sign (diegetic title) ---
   P.plaque(90, 84, 540, 74, "RASCAL'S ROADSIDE STAND");
-  // --- diegetic open-front stall (the "trunk") ---
-  const SX = 260, SW = 430;
-  P.contact(SX + SW / 2, 768, SW + 60, 44, 0.3);
+  // --- diegetic open-front stall, enlarged + dropped for portrait ---
+  const SX = 200, SW = 500;
+  P.contact(SX + SW / 2, 1132, SW + 60, 50, 0.3);
   let ai = 0;
-  for (let x = SX - 14; x < SX + SW + 14; x += 58, ai++) {
+  for (let x = SX - 16; x < SX + SW + 16; x += 64, ai++) {
     const col = ai % 2 ? 0xfff6e0 : 0xd8402f;
-    P.area(x, 296, 58, 62, col, { dir: 'v', spacing: 8, jit: 0.14, alpha: 0.85, width: 9 });
-    trap(P, [[x, 358], [x + 58, 358], [x + 29, 386]], col, { dir: 'v', spacing: 7, jit: 0.14, alpha: 0.85, width: 8 });
+    P.area(x, 420, 64, 66, col, { dir: 'v', spacing: 8, jit: 0.14, alpha: 0.85, width: 9 });
+    trap(P, [[x, 486], [x + 64, 486], [x + 32, 514]], col, { dir: 'v', spacing: 7, jit: 0.14, alpha: 0.85, width: 8 });
   }
-  P.inkLine(SX - 14, 296, SX + SW + 14, 296, OL, 0.55, 5);
-  P.celBox(SX, 360, SW, 400, 0xa9743f, 12, OL, 5);
-  P.celBox(SX + 20, 400, SW - 40, 300, 0x3a2a1a, 8, OL, 4); // dark interior
-  P.light(SX + SW / 2, 470, 110, 0xffd700, 0.08); // faint warm bounce on back wall
+  P.inkLine(SX - 16, 420, SX + SW + 16, 420, OL, 0.55, 5);
+  P.celBox(SX, 480, SW, 640, 0xa9743f, 12, OL, 5);
+  P.celBox(SX + 24, 530, SW - 48, 480, 0x3a2a1a, 8, OL, 4); // dark interior
+  P.light(SX + SW / 2, 620, 140, 0xffd700, 0.08);
   // shelves
-  P.celBox(SX + 28, 520, SW - 56, 16, 0xc9a06a, 6, OL, 3);
-  P.celBox(SX + 28, 640, SW - 56, 16, 0xc9a06a, 6, OL, 3);
-  // top-shelf goods + price tags
-  const goods = [[320, 0xe04a3a], [390, 0xffd23e], [460, 0x7ec850], [530, 0x7ab0ff], [600, 0xff7ab0]];
+  P.celBox(SX + 32, 700, SW - 64, 20, 0xc9a06a, 6, OL, 3);
+  P.celBox(SX + 32, 880, SW - 64, 20, 0xc9a06a, 6, OL, 3);
+  // top-shelf goods + price tags (scaled up for portrait)
+  const goods = [[280, 0xe04a3a], [360, 0xffd23e], [440, 0x7ec850], [520, 0x7ab0ff], [600, 0xff7ab0]];
   goods.forEach(([gx, gc], i) => {
-    P.contact(gx, 506, 44, 10, 0.22);
-    P.cel(gx, 480, 25, gc, OL, 3.5);
-    P.celBox(gx - 22, 528, 44, 20, 0xf5f0e1, 5, OL, 2.5);
-    P.text('$' + (5 + i * 5), gx, 538, 12, 0x2a1c12);
+    P.contact(gx, 692, 56, 12, 0.22);
+    P.cel(gx, 660, 30, gc, OL, 4);
+    P.celBox(gx - 26, 706, 52, 24, 0xf5f0e1, 5, OL, 2.5);
+    P.text('$' + (5 + i * 5), gx, 718, 14, 0x2a1c12);
   });
   // second-shelf crates + tags
-  const crates = [[310, 0xc9a06a], [400, 0x8a5a33], [490, 0xc96f3f], [580, 0x6d8f3f]];
+  const crates = [[270, 0xc9a06a], [370, 0x8a5a33], [470, 0xc96f3f], [570, 0x6d8f3f]];
   crates.forEach(([cx, cc], i) => {
-    P.celBox(cx, 584, 60, 52, cc, 6, OL, 3.5);
-    P.celBox(cx + 8, 648, 44, 18, 0xf5f0e1, 5, OL, 2.5);
-    P.text('$' + (20 + i * 10), cx + 30, 657, 11, 0x2a1c12);
+    P.celBox(cx, 800, 70, 76, cc, 6, OL, 4);
+    P.celBox(cx + 10, 886, 50, 20, 0xf5f0e1, 5, OL, 2.5);
+    P.text('$' + (20 + i * 10), cx + 35, 896, 12, 0x2a1c12);
   });
   // counter front
-  P.celBox(SX - 10, 700, SW + 20, 62, 0x8a5a33, 10, OL, 5);
-  // --- Rascal: big crisp cel focal, left foreground ---
-  P.contact(160, 900, 260, 50, 0.3);
-  P.cel(160, 770, 108, 0x8d8d8d, OL, 5);            // torso (connects to head)
-  P.cel(160, 560, 92, 0x9e9e9e, OL, 5);             // head
-  const g = P.g;
-  P.celEllipse(160, 548, 66, 30, 0x33241a);  // mask band
-  P.cel(132, 542, 20, 0xffffff, OL, 3);
-  P.cel(190, 542, 20, 0xffffff, OL, 3);
-  P.cel(135, 545, 8, 0x222222, OL, 2);
-  P.cel(193, 545, 8, 0x222222, OL, 2);
-  P.cel(160, 600, 34, 0xf5e6c8, OL, 3.5);           // muzzle
-  P.cel(160, 590, 11, 0x2a1c12, OL, 2);             // nose
-  P.celEllipse(160, 486, 62, 26, 0xd8402f);  // cap crown
-  P.celEllipse(160, 502, 74, 16, 0xb2342a);  // brim
-  // apron + arms (tie the body together)
-  P.celEllipse(160, 800, 82, 92, 0xf5f0e1);
-  P.cel(56, 748, 34, 0x8d8d8d, OL, 4);              // left arm
-  P.stroke(210, 748, 262, 712, 26, 0x8d8d8d, 1);    // right arm to counter
-  P.cel(262, 712, 24, 0x757575, OL, 4);             // paw on counter
-  // --- comic speech bubble ---
-  P.bubble(30, 250, 214, 92, 150, 368, 'FRESH SNACKS!!');
-  // --- foreground ---
+  P.celBox(SX - 12, 1040, SW + 24, 80, 0x8a5a33, 10, OL, 5);
+  // --- Rascal: bottom-left foreground anchor, full anatomy ---
+  P.contact(170, 1480, 300, 50, 0.3);
+  P.celEllipse(120, 1400, 42, 64, 0x8d8d8d, OL, 4);  // left leg
+  P.celEllipse(220, 1400, 42, 64, 0x8d8d8d, OL, 4);  // right leg
+  P.celEllipse(116, 1462, 50, 26, 0x757575, OL, 4);  // left foot
+  P.celEllipse(224, 1462, 50, 26, 0x757575, OL, 4);  // right foot
+  P.cel(170, 1240, 140, 0x8d8d8d, OL, 5);            // torso (overlaps head)
+  P.celEllipse(170, 1280, 100, 110, 0xf5f0e1);       // apron
+  P.cel(170, 1040, 110, 0x9e9e9e, OL, 5);            // head (connected to torso)
+  P.celEllipse(170, 1026, 80, 36, 0x33241a);         // mask band
+  P.cel(138, 1030, 24, 0xffffff, OL, 3.5);
+  P.cel(204, 1030, 24, 0xffffff, OL, 3.5);
+  P.cel(141, 1034, 10, 0x222222, OL, 2.5);
+  P.cel(207, 1034, 10, 0x222222, OL, 2.5);
+  P.cel(170, 1098, 40, 0xf5e6c8, OL, 4);             // muzzle
+  P.cel(170, 1086, 13, 0x2a1c12, OL, 2.5);           // nose
+  P.celEllipse(170, 930, 74, 32, 0xd8402f);          // cap crown
+  P.celEllipse(170, 950, 88, 20, 0xb2342a);          // brim
+  // arms as tapering limb chains (not sticks)
+  P.cel(100, 1180, 26, 0x8d8d8d, OL, 4);
+  P.cel(70, 1230, 22, 0x8d8d8d, OL, 4);
+  P.cel(56, 1270, 18, 0x8d8d8d, OL, 4);
+  P.cel(52, 1284, 16, 0x757575, OL, 3.5);            // left hand
+  P.cel(296, 1160, 26, 0x8d8d8d, OL, 4);
+  P.cel(326, 1115, 22, 0x8d8d8d, OL, 4);
+  P.cel(342, 1078, 18, 0x8d8d8d, OL, 4);
+  P.cel(342, 1052, 26, 0x757575, OL, 4);             // paw resting on counter
+  // --- comic speech bubble (points at Rascal) ---
+  P.bubble(30, 830, 214, 92, 150, 950, 'FRESH SNACKS!!');
+  // --- foreground framing ---
+  P.celBox(560, 1400, 200, 160, 0xa9743f, 10, OL, 4.5);
   for (let x = 10; x < w; x += 64) tuft(P, x, h - 20, 26);
-  flower(P, 50, h - 60, 0xff7ab0, 14); flower(P, w - 60, h - 50, 0xffd23e, 14);
+  flower(P, 50, h - 60, 0xff7ab0, 14); flower(P, w - 250, h - 50, 0xffd23e, 14);
   P.tooth(w, h, 0.04);
 }
 
