@@ -1,0 +1,263 @@
+// Painterly canvas renderer v2 — broken colour, varied strokes that follow form,
+// a single coherent light (warm lit / cool shadow), contact shadows, atmospheric
+// haze, dry-brush ink, directional tooth. Surfaces are BUILT from overlapping
+// irregular strokes, never flat fills or parallel scanlines.
+
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hex(c) { return [(c >> 16) & 255, (c >> 8) & 255, c & 255]; }
+export function rgba(c, a) { const [r, g, b] = hex(c); return `rgba(${r | 0},${g | 0},${b | 0},${a})`; }
+export function mixc(c1, c2, t) {
+  const a = hex(c1), b = hex(c2);
+  return ((a[0] + (b[0] - a[0]) * t) << 16) | ((a[1] + (b[1] - a[1]) * t) << 8) | ((a[2] + (b[2] - a[2]) * t)) | 0;
+}
+const WARM = 0xfff2a0;
+const COOL = 0x2a2440; // shadows shift violet-blue, not black
+
+export class Paint {
+  constructor(ctx, seed = 7) { this.g = ctx; this.r = mulberry32(seed); }
+  rand() { return this.r(); }
+
+  stroke(x0, y0, x1, y1, w, col, a = 0.6, bow = 0) {
+    const g = this.g;
+    const mx = (x0 + x1) / 2 + (this.rand() - 0.5) * bow;
+    const my = (y0 + y1) / 2 + (this.rand() - 0.5) * bow;
+    g.lineCap = 'round';
+    g.strokeStyle = rgba(col, a);
+    g.lineWidth = w;
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke();
+  }
+
+  /** Clip to rect; lay a value gradient (cool/dark distance -> warm/light near)
+   *  then CLUSTERED directional dabs with per-stroke hue/value jitter. The dabs
+   *  are brushwork; the gradient gives depth. Never uniform grid rows. */
+  area(x, y, w, h, col, o = {}) {
+    const g = this.g;
+    const { dir = 'h', spacing = 7, jit = 0.16, alpha = 0.5, width = 9 } = o;
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    const gs = g.createLinearGradient(0, y, 0, y + h);
+    gs.addColorStop(0, rgba(mixc(col, COOL, 0.3), alpha * 0.9));
+    gs.addColorStop(0.5, rgba(col, alpha * 0.9));
+    gs.addColorStop(1, rgba(mixc(col, WARM, 0.22), alpha * 0.9));
+    g.fillStyle = gs; g.fillRect(x, y, w, h);
+    const baseAng = dir === 'v' ? Math.PI / 2 : dir === 'd' ? -Math.PI / 4 : 0;
+    const n = Math.min(6000, Math.max(30, ((w * h) / (spacing * spacing)) * 1.2));
+    const warm = mixc(col, WARM, 0.35), cool = mixc(col, COOL, 0.4);
+    for (let i = 0; i < n; i++) {
+      const dx = x + this.rand() * w, dy = y + this.rand() * h;
+      const ang = baseAng + (this.rand() - 0.5) * 0.6;
+      const len = 12 + this.rand() * 42;
+      const r = this.rand();
+      const c = r < 0.3 ? mixc(col, warm, this.rand() * jit)
+        : r < 0.55 ? mixc(col, cool, this.rand() * jit)
+          : mixc(col, this.rand() > 0.5 ? 0xffffff : 0x000000, this.rand() * jit);
+      this.stroke(dx, dy, dx + Math.cos(ang) * len, dy + Math.sin(ang) * len, width * (0.5 + this.rand() * 0.9), c, alpha * (0.35 + this.rand() * 0.8), 2);
+    }
+    g.restore();
+  }
+
+  /** Form-lit surface: base + warm top + cool bottom (single light from above). */
+  surface(x, y, w, h, col, o = {}) {
+    const a = o.alpha ?? 0.5;
+    this.area(x, y, w, h, col, o);
+    this.area(x, y, w, h * 0.42, mixc(col, WARM, 0.32), { ...o, alpha: a * 0.4, jit: 0.12 });
+    this.area(x, y + h * 0.58, w, h * 0.42, mixc(col, COOL, 0.42), { ...o, alpha: a * 0.4, jit: 0.12 });
+  }
+
+  /** Organic blob: wobbly clip + broken strokes + rim light + cool core. */
+  disc(x, y, r, col, o = {}) {
+    const g = this.g;
+    const { jit = 0.16, alpha = 0.55, spacing = 7 } = o;
+    g.save();
+    g.beginPath();
+    const n = 18;
+    let s = (x * 7 + y * 13) | 0;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      const rr = r * (0.85 + 0.3 * (((s >> 7) % 100) / 100));
+      const a = (i / n) * Math.PI * 2;
+      pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+    }
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.closePath(); g.clip();
+    this.area(x - r, y - r, r * 2, r * 2, col, { dir: 'h', spacing, jit, alpha });
+    this.area(x - r, y - r, r * 2, r * 0.8, mixc(col, WARM, 0.4), { dir: 'h', spacing, jit: 0.1, alpha: 0.25 });
+    this.area(x - r, y + r * 0.4, r * 2, r * 0.7, mixc(col, COOL, 0.45), { dir: 'h', spacing, jit: 0.1, alpha: 0.25 });
+    g.restore();
+    // rim light on the lit (upper-left) arc
+    for (let i = 0; i < 6; i++) {
+      const a0 = Math.PI * (1.02 + i * 0.07);
+      this.stroke(x + Math.cos(a0) * r * 0.88, y + Math.sin(a0) * r * 0.88,
+        x + Math.cos(a0 + 0.14) * r * 0.88, y + Math.sin(a0 + 0.14) * r * 0.88,
+        3, mixc(col, 0xffffff, 0.6), 0.5);
+    }
+  }
+
+  /** Contact / cast shadow (cool, soft, offset down-right for a top-left key). */
+  contact(x, y, w, h, a = 0.34) {
+    const g = this.g;
+    const ox = x + w * 0.06, oy = y + h * 0.1;
+    g.fillStyle = rgba(COOL, a);
+    g.beginPath(); g.ellipse(ox, oy, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = rgba(COOL, a * 0.6);
+    g.beginPath(); g.ellipse(ox, oy, w / 3, h / 3, 0, 0, Math.PI * 2); g.fill();
+  }
+
+  /** Soft radial light pool. */
+  light(x, y, r, col, a = 0.12) {
+    const g = this.g;
+    for (let i = 6; i > 0; i--) {
+      g.fillStyle = rgba(col, a * (1 - i / 7) + a * 0.12);
+      g.beginPath(); g.arc(x, y, (r * i) / 6, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  /** Atmospheric haze band (desaturates distance). */
+  haze(w, y0, y1, col = 0xdfeef7, a = 0.16) {
+    this.area(0, y0, w, y1 - y0, col, { dir: 'h', spacing: 11, jit: 0.08, alpha: a, width: 16 });
+  }
+
+  /** Directional canvas tooth. */
+  tooth(w, h, a = 0.05, count = null) {
+    const g = this.g;
+    g.save();
+    g.globalCompositeOperation = 'overlay';
+    const n = count ?? (w * h) / 700;
+    for (let i = 0; i < n; i++) {
+      const x = this.rand() * w, y = this.rand() * h;
+      g.strokeStyle = rgba(this.rand() > 0.5 ? 0xffffff : 0x000000, a * (0.5 + this.rand()));
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3 + this.rand() * 7, y + (this.rand() - 0.5) * 2); g.stroke();
+    }
+    g.restore();
+  }
+
+  /** Dry-brush ink outline (broken, weight-varying). */
+  inkCircle(x, y, r, col = 0x2a1c12, a = 0.5) {
+    const g = this.g;
+    g.lineCap = 'round';
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      if (this.rand() < 0.22) continue;
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 0.85) / n) * Math.PI * 2;
+      const rr = r * (0.97 + this.rand() * 0.07);
+      g.strokeStyle = rgba(col, a * (0.5 + this.rand() * 0.7));
+      g.lineWidth = 1.5 + this.rand() * 2.5;
+      g.beginPath();
+      g.moveTo(x + Math.cos(a0) * rr, y + Math.sin(a0) * rr);
+      g.lineTo(x + Math.cos(a1) * rr, y + Math.sin(a1) * rr);
+      g.stroke();
+    }
+  }
+  inkLine(x0, y0, x1, y1, col = 0x2a1c12, a = 0.5, w = 3) {
+    const g = this.g;
+    g.lineCap = 'round';
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(2, Math.floor(len / 14));
+    for (let i = 0; i < steps; i++) {
+      if (this.rand() < 0.15) continue;
+      const t0 = i / steps, t1 = (i + 0.9) / steps;
+      g.strokeStyle = rgba(col, a * (0.5 + this.rand() * 0.7));
+      g.lineWidth = w * (0.6 + this.rand() * 0.8);
+      g.beginPath();
+      g.moveTo(x0 + (x1 - x0) * t0 + (this.rand() - 0.5) * 2, y0 + (y1 - y0) * t0 + (this.rand() - 0.5) * 2);
+      g.lineTo(x0 + (x1 - x0) * t1 + (this.rand() - 0.5) * 2, y0 + (y1 - y0) * t1 + (this.rand() - 0.5) * 2);
+      g.stroke();
+    }
+  }
+
+  /** Crisp cel-shaded disc, LIT by the top-left key: cool occluded base, lit
+   *  body offset top-left, warm light wash, crisp highlight, clean outline. */
+  cel(x, y, r, col, line = 0x2a1c12, lw = 4) {
+    const g = this.g;
+    g.save();
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+    g.fillStyle = rgba(mixc(col, COOL, 0.42), 1); g.fillRect(x - r, y - r, r * 2, r * 2);
+    g.fillStyle = rgba(col, 1);
+    g.beginPath(); g.arc(x - r * 0.2, y - r * 0.2, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = rgba(mixc(col, WARM, 0.5), 0.5);
+    g.beginPath(); g.ellipse(x - r * 0.4, y - r * 0.45, r * 0.6, r * 0.4, -0.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = rgba(mixc(col, 0xffffff, 0.6), 0.85);
+    g.beginPath(); g.ellipse(x - r * 0.42, y - r * 0.5, r * 0.26, r * 0.15, -0.6, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.strokeStyle = rgba(line, 1); g.lineWidth = lw;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+  }
+  /** Soft-edged painterly wash: overlapping low-alpha dabs, no gradient, no
+   *  crisp clip edge (for map zones / haze / light pools). */
+  wash(x, y, r, col, a = 0.3) {
+    const g = this.g;
+    g.save();
+    g.beginPath();
+    const n = 16;
+    let s = (x * 7 + y * 13) | 0;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      const rr = r * (0.7 + 0.5 * (((s >> 7) % 100) / 100));
+      const ang = (i / n) * Math.PI * 2;
+      pts.push([x + Math.cos(ang) * rr, y + Math.sin(ang) * rr]);
+    }
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.closePath(); g.clip();
+    for (let i = 0; i < 60; i++) {
+      const dx = x + (this.rand() - 0.5) * r * 1.6, dy = y + (this.rand() - 0.5) * r * 1.6;
+      const ang = this.rand() * Math.PI;
+      const len = 10 + this.rand() * 30;
+      this.stroke(dx, dy, dx + Math.cos(ang) * len, dy + Math.sin(ang) * len, 6 + this.rand() * 8,
+        mixc(col, this.rand() > 0.5 ? 0xffffff : col, this.rand() * 0.3), a * (0.4 + this.rand() * 0.6), 2);
+    }
+    g.restore();
+  }
+  /** Crisp cel-shaded box (shadow side baked in, clean outline). */
+  celBox(x, y, w, h, col, r = 8, line = 0x2a1c12, lw = 4) {
+    const g = this.g;
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = rgba(mixc(col, 0x000000, 0.3), 1); g.fillRect(x, y, w, h);
+    g.fillStyle = rgba(col, 1); g.fillRect(x - 2, y - 2, w - w * 0.16, h - h * 0.16);
+    g.restore();
+    g.strokeStyle = rgba(line, 1); g.lineWidth = lw;
+    if (g.roundRect) { g.beginPath(); g.roundRect(x, y, w, h, r); g.stroke(); }
+    else g.strokeRect(x, y, w, h);
+  }
+  text(str, x, y, size, col, align = 'center', font = '"Arial Black","Verdana",sans-serif') {
+    const g = this.g;
+    g.fillStyle = rgba(col, 1);
+    g.font = `900 ${size}px ${font}`;
+    g.textAlign = align; g.textBaseline = 'middle';
+    g.fillText(str, x, y);
+  }
+  /** Carved wooden sign plank with embossed (carved) lettering. */
+  plaque(x, y, w, h, str, col = 0x8a5a33) {
+    this.celBox(x, y, w, h, col, 10, 0x2a1c12, 5);
+    const size = Math.min(h * 0.5, 32);
+    this.text(str, x + w / 2 + 2, y + h / 2 + 4, size, 0x2a1c12); // carved shadow
+    this.text(str, x + w / 2, y + h / 2 + 2, size, 0xfff2d0);      // lit face
+    for (let i = 0; i < 3; i++) this.inkLine(x + 8, y + 6 + i * (h / 3), x + w - 8, y + 8 + i * (h / 3), 0x6d4c41, 0.3, 2);
+  }
+  /** Comic speech bubble with tail + hand text. */
+  bubble(x, y, w, h, tx, ty, str) {
+    const g = this.g;
+    g.fillStyle = rgba(0xffffff, 1);
+    g.strokeStyle = rgba(0x2a1c12, 1); g.lineWidth = 4;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w, h, 14); else g.rect(x, y, w, h);
+    g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - 18, ty - 26); g.lineTo(tx + 6, ty - 26); g.closePath();
+    g.fillStyle = rgba(0xffffff, 1); g.fill(); g.stroke();
+    g.fillStyle = rgba(0xffffff, 1); g.fillRect(tx - 16, ty - 30, 20, 8);
+    this.text(str, x + w / 2, y + h / 2, Math.min(19, h * 0.34), 0x2a1c12);
+  }
+}
