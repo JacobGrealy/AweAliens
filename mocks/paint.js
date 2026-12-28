@@ -176,22 +176,72 @@ export class Paint {
     }
   }
 
-  /** Crisp cel-shaded disc, LIT by the top-left key: cool occluded base, lit
-   *  body offset top-left, warm light wash, crisp highlight, clean outline. */
+  /** Crisp-but-HAND-MADE cel disc: wobbly silhouette, lit body offset to the
+   *  top-left key, broken-colour dabs inside, warm wash + highlight, and a
+   *  dry-brush uneven outline (never a perfect circle stroke). */
   cel(x, y, r, col, line = 0x2a1c12, lw = 4) {
     const g = this.g;
     g.save();
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+    const n = 20;
+    let s = (x * 7 + y * 13) | 0;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      const rr = r * (0.94 + 0.1 * (((s >> 7) % 100) / 100));
+      const a = (i / n) * Math.PI * 2;
+      pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+    }
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.closePath(); g.clip();
     g.fillStyle = rgba(mixc(col, COOL, 0.42), 1); g.fillRect(x - r, y - r, r * 2, r * 2);
     g.fillStyle = rgba(col, 1);
     g.beginPath(); g.arc(x - r * 0.2, y - r * 0.2, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = rgba(mixc(col, WARM, 0.5), 0.5);
+    for (let i = 0; i < 26; i++) {
+      const dx = x + (this.rand() - 0.5) * r * 1.6, dy = y + (this.rand() - 0.5) * r * 1.6;
+      const ang = -0.6 + (this.rand() - 0.5) * 0.5;
+      const len = r * (0.3 + this.rand() * 0.5);
+      this.stroke(dx, dy, dx + Math.cos(ang) * len, dy + Math.sin(ang) * len, r * 0.2,
+        mixc(col, this.rand() > 0.5 ? 0xffffff : COOL, this.rand() * 0.18), 0.16, 2);
+    }
+    g.fillStyle = rgba(mixc(col, WARM, 0.5), 0.45);
     g.beginPath(); g.ellipse(x - r * 0.4, y - r * 0.45, r * 0.6, r * 0.4, -0.6, 0, Math.PI * 2); g.fill();
-    g.fillStyle = rgba(mixc(col, 0xffffff, 0.6), 0.85);
+    g.fillStyle = rgba(mixc(col, 0xffffff, 0.6), 0.8);
     g.beginPath(); g.ellipse(x - r * 0.42, y - r * 0.5, r * 0.26, r * 0.15, -0.6, 0, Math.PI * 2); g.fill();
     g.restore();
-    g.strokeStyle = rgba(line, 1); g.lineWidth = lw;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    this.inkCircle(x, y, r, line, 0.75);
+  }
+  /** Same hand-made treatment for ellipses (mask, cap, apron). */
+  celEllipse(x, y, rx, ry, col, line = 0x2a1c12, lw = 4) {
+    const g = this.g;
+    g.save();
+    g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.clip();
+    g.fillStyle = rgba(mixc(col, COOL, 0.42), 1); g.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+    g.fillStyle = rgba(col, 1);
+    g.beginPath(); g.ellipse(x - rx * 0.16, y - ry * 0.2, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 16; i++) {
+      const dx = x + (this.rand() - 0.5) * rx * 1.6, dy = y + (this.rand() - 0.5) * ry * 1.6;
+      const ang = (this.rand() - 0.5) * 0.6;
+      const len = rx * (0.3 + this.rand() * 0.5);
+      this.stroke(dx, dy, dx + Math.cos(ang) * len, dy + Math.sin(ang) * len, ry * 0.25,
+        mixc(col, this.rand() > 0.5 ? 0xffffff : COOL, this.rand() * 0.18), 0.16, 2);
+    }
+    g.fillStyle = rgba(mixc(col, WARM, 0.5), 0.45);
+    g.beginPath(); g.ellipse(x - rx * 0.35, y - ry * 0.45, rx * 0.6, ry * 0.4, -0.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+    const n = 24;
+    g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      if (this.rand() < 0.18) continue;
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 0.85) / n) * Math.PI * 2;
+      const jr = 1 + (this.rand() - 0.5) * 0.06;
+      g.strokeStyle = rgba(line, 0.75 * (0.5 + this.rand() * 0.7));
+      g.lineWidth = lw * (0.6 + this.rand() * 0.8);
+      g.beginPath();
+      g.moveTo(x + Math.cos(a0) * rx * jr, y + Math.sin(a0) * ry * jr);
+      g.lineTo(x + Math.cos(a1) * rx * jr, y + Math.sin(a1) * ry * jr);
+      g.stroke();
+    }
   }
   /** Soft-edged painterly wash: overlapping low-alpha dabs, no gradient, no
    *  crisp clip edge (for map zones / haze / light pools). */
@@ -220,17 +270,58 @@ export class Paint {
     }
     g.restore();
   }
-  /** Crisp cel-shaded box (shadow side baked in, clean outline). */
+  /** Hand-made cel box: wobbly silhouette, lit offset, broken-colour dabs,
+   *  warm top wash, dry-brush uneven outline (never a perfect rect stroke). */
   celBox(x, y, w, h, col, r = 8, line = 0x2a1c12, lw = 4) {
     const g = this.g;
+    const j = () => (this.rand() - 0.5) * 5;
     g.save();
-    g.beginPath(); g.rect(x, y, w, h); g.clip();
-    g.fillStyle = rgba(mixc(col, 0x000000, 0.3), 1); g.fillRect(x, y, w, h);
-    g.fillStyle = rgba(col, 1); g.fillRect(x - 2, y - 2, w - w * 0.16, h - h * 0.16);
+    g.beginPath();
+    g.moveTo(x + r + j(), y + j());
+    g.lineTo(x + w - r + j(), y + j());
+    g.quadraticCurveTo(x + w + j(), y + j(), x + w + j(), y + r + j());
+    g.lineTo(x + w + j(), y + h - r + j());
+    g.quadraticCurveTo(x + w + j(), y + h + j(), x + w - r + j(), y + h + j());
+    g.lineTo(x + r + j(), y + h + j());
+    g.quadraticCurveTo(x + j(), y + h + j(), x + j(), y + h - r + j());
+    g.lineTo(x + j(), y + r + j());
+    g.quadraticCurveTo(x + j(), y + j(), x + r + j(), y + j());
+    g.closePath();
+    g.clip();
+    g.fillStyle = rgba(mixc(col, COOL, 0.42), 1); g.fillRect(x - 6, y - 6, w + 12, h + 12);
+    g.fillStyle = rgba(col, 1); g.fillRect(x - 4, y - 4, w - w * 0.14, h - h * 0.14);
+    const n = Math.min(120, Math.max(20, (w * h) / 900));
+    for (let i = 0; i < n; i++) {
+      const dx = x + this.rand() * w, dy = y + this.rand() * h;
+      const ang = (this.rand() - 0.5) * 0.6;
+      const len = 10 + this.rand() * 26;
+      this.stroke(dx, dy, dx + Math.cos(ang) * len, dy + Math.sin(ang) * len, 5 + this.rand() * 5,
+        mixc(col, this.rand() > 0.5 ? 0xffffff : COOL, this.rand() * 0.16), 0.15, 2);
+    }
+    g.fillStyle = rgba(mixc(col, WARM, 0.45), 0.4);
+    g.fillRect(x, y, w, h * 0.35);
     g.restore();
-    g.strokeStyle = rgba(line, 1); g.lineWidth = lw;
-    if (g.roundRect) { g.beginPath(); g.roundRect(x, y, w, h, r); g.stroke(); }
-    else g.strokeRect(x, y, w, h);
+    this.inkRect(x, y, w, h, line, 0.7, lw);
+  }
+  /** Dry-brush uneven rectangle outline (broken, weight-varying segments). */
+  inkRect(x, y, w, h, col = 0x2a1c12, a = 0.7, lw = 4) {
+    const g = this.g;
+    g.lineCap = 'round';
+    const seg = (x0, y0, x1, y1) => {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const steps = Math.max(2, Math.floor(len / 16));
+      for (let i = 0; i < steps; i++) {
+        if (this.rand() < 0.15) continue;
+        const t0 = i / steps, t1 = (i + 0.9) / steps;
+        g.strokeStyle = rgba(col, a * (0.5 + this.rand() * 0.7));
+        g.lineWidth = lw * (0.6 + this.rand() * 0.8);
+        g.beginPath();
+        g.moveTo(x0 + (x1 - x0) * t0 + (this.rand() - 0.5) * 2, y0 + (y1 - y0) * t0 + (this.rand() - 0.5) * 2);
+        g.lineTo(x0 + (x1 - x0) * t1 + (this.rand() - 0.5) * 2, y0 + (y1 - y0) * t1 + (this.rand() - 0.5) * 2);
+        g.stroke();
+      }
+    };
+    seg(x, y, x + w, y); seg(x + w, y, x + w, y + h); seg(x + w, y + h, x, y + h); seg(x, y + h, x, y);
   }
   text(str, x, y, size, col, align = 'center', font = '"Arial Black","Verdana",sans-serif') {
     const g = this.g;

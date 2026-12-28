@@ -3,7 +3,7 @@
 // opaque painted materials, dappled canopy, atmospheric haze, broken seams,
 // finished props, and a legible zoo map. Each fn: (P: Paint, w, h).
 
-import { mixc } from './paint.js?v=2';
+import { mixc } from './paint.js?v=3';
 
 const OL = 0x2a1c12;
 const HORIZON = 400;
@@ -134,23 +134,17 @@ export function paintShop(P, w, h) {
   P.cel(160, 770, 108, 0x8d8d8d, OL, 5);            // torso (connects to head)
   P.cel(160, 560, 92, 0x9e9e9e, OL, 5);             // head
   const g = P.g;
-  g.fillStyle = 'rgba(51,36,26,1)';
-  g.beginPath(); g.ellipse(160, 548, 66, 30, 0, 0, Math.PI * 2); g.fill();  // mask band
+  P.celEllipse(160, 548, 66, 30, 0x33241a);  // mask band
   P.cel(132, 542, 20, 0xffffff, OL, 3);
   P.cel(190, 542, 20, 0xffffff, OL, 3);
   P.cel(135, 545, 8, 0x222222, OL, 2);
   P.cel(193, 545, 8, 0x222222, OL, 2);
   P.cel(160, 600, 34, 0xf5e6c8, OL, 3.5);           // muzzle
   P.cel(160, 590, 11, 0x2a1c12, OL, 2);             // nose
-  g.fillStyle = 'rgba(224,74,58,1)';
-  g.beginPath(); g.ellipse(160, 486, 62, 26, 0, 0, Math.PI * 2); g.fill();  // cap crown
-  g.strokeStyle = 'rgba(42,28,18,1)'; g.lineWidth = 4; g.stroke();
-  g.fillStyle = 'rgba(178,52,42,1)';
-  g.beginPath(); g.ellipse(160, 502, 74, 16, 0, 0, Math.PI * 2); g.fill(); g.stroke(); // brim
+  P.celEllipse(160, 486, 62, 26, 0xd8402f);  // cap crown
+  P.celEllipse(160, 502, 74, 16, 0xb2342a);  // brim
   // apron + arms (tie the body together)
-  g.fillStyle = 'rgba(245,240,225,1)';
-  g.beginPath(); g.ellipse(160, 800, 82, 92, 0, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(42,28,18,1)'; g.lineWidth = 4; g.stroke();
+  P.celEllipse(160, 800, 82, 92, 0xf5f0e1);
   P.cel(56, 748, 34, 0x8d8d8d, OL, 4);              // left arm
   P.stroke(210, 748, 262, 712, 26, 0x8d8d8d, 1);    // right arm to counter
   P.cel(262, 712, 24, 0x757575, OL, 4);             // paw on counter
