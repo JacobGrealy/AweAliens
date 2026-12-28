@@ -2,14 +2,61 @@
 <html>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pixel Proof — Concession Stand</title>
+<title>Pixel shop</title>
 <style>html,body{margin:0;height:100%;background:#0b0b0d;display:flex;align-items:center;justify-content:center}canvas{height:100vh;width:auto;image-rendering:pixelated}</style>
 </head>
 <body>
-<canvas id="c" width="720" height="1560"></canvas>
-<script type="module">
-import { renderShop } from './pixelart.js';
-renderShop(document.getElementById('c'));
+<canvas id="c"></canvas>
+<script>
+// SVG -> pixel art: downsample to a coarse grid, snap every texel to a curated
+// retro palette (nearest RGB), then upscale nearest-neighbour for crisp pixels.
+const qs = new URLSearchParams(location.search);
+const px = +(qs.get('px') || 8);
+const W = 720, H = 1560;
+const PAL = [
+  [90,74,122],[168,120,152],[232,168,160],[245,200,168],          // dusk sky
+  [232,200,216],[255,255,255],                                      // clouds
+  [76,143,63],[111,191,68],[63,127,79],[47,95,63],                  // grass/trees
+  [185,138,82],[150,104,58],[109,69,34],[58,39,18],[201,160,106],   // wood
+  [216,64,47],[178,52,42],[138,36,24],                              // red
+  [255,246,224],[245,230,200],[232,216,184],                        // cream
+  [63,127,143],[42,90,106],[74,143,160],[207,232,240],              // teal panel
+  [201,201,201],[158,158,158],[117,117,117],[95,95,95],             // fur grays
+  [42,28,18],[34,34,34],                                            // ink
+  [255,210,62],[255,233,138],[232,184,58],                          // yellow
+  [126,200,80],[63,143,47],[122,176,255],[255,122,176],[176,86,58]  // accents
+].map(c => c);
+const img = new Image();
+img.onload = () => {
+  const sw = Math.round(W / px), sh = Math.round(H / px);
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const cx = c.getContext('2d');
+  cx.imageSmoothingEnabled = true;
+  cx.drawImage(img, 0, 0, sw, sh);
+  const d = cx.getImageData(0, 0, sw, sh);
+  for (let i = 0; i < d.data.length; i += 4) {
+    // contrast + saturation pre-pass so palette snap stays vivid
+    let r = d.data[i], g = d.data[i + 1], b = d.data[i + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    r = (r - lum) * 1.25 + lum; g = (g - lum) * 1.25 + lum; b = (b - lum) * 1.25 + lum;
+    r = (r - 128) * 1.1 + 128; g = (g - 128) * 1.1 + 128; b = (b - 128) * 1.1 + 128;
+    // nearest palette snap
+    let best = 0, bd = 1e9;
+    for (let p = 0; p < PAL.length; p++) {
+      const dr = r - PAL[p][0], dg = g - PAL[p][1], db = b - PAL[p][2];
+      const dist = dr * dr + dg * dg + db * db;
+      if (dist < bd) { bd = dist; best = p; }
+    }
+    d.data[i] = PAL[best][0]; d.data[i + 1] = PAL[best][1]; d.data[i + 2] = PAL[best][2];
+    if (d.data[i + 3] < 128) d.data[i + 3] = 0;
+  }
+  cx.putImageData(d, 0, 0);
+  const m = document.getElementById('c'); m.width = W; m.height = H;
+  const g = m.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(c, 0, 0, W, H);
+};
+img.src = './shop2.svg?v=2';
 </script>
 </body>
 </html>
