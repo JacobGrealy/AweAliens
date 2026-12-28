@@ -52,6 +52,9 @@ export class CGraphics {
   arc(x, y, r, s, e) { this.c.arc(x, y, r, s, e); }
   closePath() { this.c.closePath(); }
   fillPath() { this.c.fill(); }
+  drawImage(img, x, y, w, h) { this.c.drawImage(img, x, y, w, h); }
+  setComposite(op) { this.c.globalCompositeOperation = op; }
+  setGlobalAlpha(a) { this.c.globalAlpha = a; }
   strokePath() {
     const c = this.c;
     c.globalAlpha = this.la; c.strokeStyle = css(this.line); c.lineWidth = this.lw; c.stroke(); c.globalAlpha = 1;

@@ -23,10 +23,69 @@ export function vBands(g, x, y, w, h, top, bottom, n = 8) {
 export function glow(g, x, y, r, color, alpha = 0.22) { g.fillStyle(color, alpha); g.fillCircle(x, y, r); }
 export function shadow(g, x, y, w, h, alpha = 0.25) { g.fillStyle(0x2f6f22, alpha); g.fillEllipse(x, y, w, h); }
 
+// --- painterly kit: organic edges, hand-inked outlines, color jitter, grain ---
+let noiseC = null;
+function noiseTex() {
+  if (noiseC) return noiseC;
+  noiseC = document.createElement('canvas');
+  noiseC.width = 128; noiseC.height = 128;
+  const ng = noiseC.getContext('2d');
+  const id = ng.createImageData(128, 128);
+  for (let i = 0; i < id.data.length; i += 4) {
+    const v = 112 + Math.random() * 32; // neutral around 128 for 'overlay'
+    id.data[i] = v; id.data[i + 1] = v; id.data[i + 2] = v; id.data[i + 3] = 255;
+  }
+  ng.putImageData(id, 0, 0);
+  return noiseC;
+}
+/** Paper/canvas tooth over the whole scene. */
+export function grain(g, w, h, alpha = 0.07) {
+  g.setComposite('overlay');
+  g.setGlobalAlpha(alpha);
+  const n = noiseTex();
+  for (let y = 0; y < h; y += 128) for (let x = 0; x < w; x += 128) g.drawImage(n, x, y, 128, 128);
+  g.setGlobalAlpha(1);
+  g.setComposite('source-over');
+}
+/** Stable per-position jittered radius list (organic silhouette). */
+function wob(x, y, r) {
+  const n = 14;
+  const pts = [];
+  let s = (Math.floor(x * 7 + y * 13) | 0) + 1;
+  for (let i = 0; i < n; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const rr = r * (0.88 + 0.24 * (((s >> 7) % 100) / 100));
+    const a = (i / n) * Math.PI * 2;
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+  }
+  return pts;
+}
+function tracePts(g, pts, off) {
+  g.beginPath();
+  g.moveTo(pts[0][0] + off, pts[0][1] + off);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] + off, pts[i][1] + off);
+  g.closePath();
+}
+/** Hand-inked double-stroke outline (waxy, uneven). */
+export function brushCircle(g, x, y, r) {
+  const p = wob(x, y, r);
+  g.lineStyle(3, OL, 0.7); tracePts(g, p, 0); g.strokePath();
+  g.lineStyle(2, OL, 0.3); tracePts(g, p, 1.6); g.strokePath();
+}
+/** Slight per-shape lightness variation so nothing is a flat uniform fill. */
+function tint(col) {
+  const s = (col * 2654435761) % 997;
+  const t = (((s % 100) / 100) - 0.5) * 0.14;
+  return t > 0 ? mix(col, 0xffffff, t) : mix(col, 0x000000, -t);
+}
 export function blob(g, x, y, r, col, outlined = true) {
-  g.fillStyle(col, 1); g.fillCircle(x, y, r);
-  g.fillStyle(mix(col, 0xffffff, 0.35), 0.5); g.fillEllipse(x - r * 0.3, y - r * 0.4, r * 0.9, r * 0.6);
-  if (outlined) { g.lineStyle(3, OL, 0.9); g.strokeCircle(x, y, r); }
+  const j = tint(col);
+  g.fillStyle(j, 1);
+  tracePts(g, wob(x, y, r), 0); g.fillPath();
+  // layered soft light + shade (gouache build-up, not one flat highlight)
+  g.fillStyle(mix(j, 0xffffff, 0.4), 0.4); g.fillEllipse(x - r * 0.3, y - r * 0.4, r * 0.9, r * 0.6);
+  g.fillStyle(mix(j, 0x000000, 0.22), 0.3); g.fillEllipse(x + r * 0.25, y + r * 0.35, r * 0.8, r * 0.5);
+  if (outlined) brushCircle(g, x, y, r);
 }
 export function rrect(g, x, y, w, h, col, r = 10) {
   g.fillStyle(col, 1);
@@ -170,6 +229,7 @@ export function shopBG(g, w, h) {
   for (let x = 10; x < w; x += 64) grassTuft(g, x, h - 20, 0x4c8f2f, 26);
   flower(g, 50, h - 60, 0xff7ab0, 14); flower(g, w - 60, h - 50, 0xffd23e, 14);
   flower(g, w / 2 - 150, h - 40, 0x7ab0ff, 12);
+  grain(g, w, h);
 }
 
 export function restBG(g, w, h) {
@@ -212,6 +272,7 @@ export function restBG(g, w, h) {
   // foreground framing
   for (let x = 10; x < w; x += 64) grassTuft(g, x, h - 20, 0x4c8f2f, 26);
   flower(g, 60, h - 60, 0xffd23e, 14); flower(g, w - 70, h - 50, 0xff7ab0, 14);
+  grain(g, w, h);
 }
 
 export function lockerBG(g, w, h) {
@@ -250,6 +311,7 @@ export function lockerBG(g, w, h) {
   flower(g, 80, 740, 0xff7ab0, 10); flower(g, w - 80, 750, 0xffd23e, 10);
   rrect(g, w / 2 - 120, 770, 240, 26, 0xa9743f, 8);
   for (let x = 10; x < w; x += 64) grassTuft(g, x, h - 20, 0x4c8f2f, 26);
+  grain(g, w, h);
 }
 
 export function lostFoundBG(g, w, h) {
@@ -290,6 +352,7 @@ export function lostFoundBG(g, w, h) {
   g.lineStyle(3, OL, 0.6); g.lineBetween(-30, h - 120, 170, h - 120);
   for (let x = 220; x < w; x += 64) grassTuft(g, x, h - 20, 0x4c8f2f, 26);
   flower(g, w - 60, h - 60, 0xffd23e, 14);
+  grain(g, w, h);
 }
 
 // printed zoo-guide map (warm paper, cute doodles)
@@ -310,4 +373,5 @@ export function mapBG(g, w, h) {
   g.fillTriangle(px - 30, py, px, py - 9, px, py + 9);
   g.fillTriangle(px + 30, py, px, py - 9, px, py + 9);
   g.lineStyle(2, 0x4e342e, 0.8); g.strokeCircle(px, py, 36);
+  grain(g, w, h, 0.08);
 }
