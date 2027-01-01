@@ -5,11 +5,18 @@ import { getCardDef } from '../config/registry';
 import { SPRITE_IDS, spriteKey } from '../ui/icons';
 import { ARTIFACTS, type ArtifactDef } from '../config/artifacts';
 import { RNG } from '../core/rng';
-import { shopBG, restBG, lockerBG, lostFoundBG } from '../ui/nodeArt';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const MONO = { fontFamily: 'monospace' } as const;
 const INK = { stroke: '#1b1b1b', strokeThickness: 8 } as const;
+
+/** Artifact id -> rendered icon sprite. */
+const ART_ICON: Record<string, string> = {
+  tip_jar: 'icon_tip_jar',
+  whistle: 'icon_whistle',
+  coffee: 'icon_coffee',
+  plating: 'icon_plating',
+};
 
 function pulpTitle(scene: Phaser.Scene, x: number, y: number, text: string, color = '#f5f0e1', size = '42px'): Phaser.GameObjects.Text {
   return scene.add.text(x, y, text, { ...DISPLAY, fontSize: size, color, ...INK }).setOrigin(0.5).setDepth(2);
@@ -32,7 +39,17 @@ abstract class NodeScene extends Phaser.Scene {
     super(key);
   }
   preload(): void {
-    for (const id of SPRITE_IDS) {
+    const ids = [
+      ...SPRITE_IDS,
+      'card_face_animal',
+      'card_face_spell',
+      'bg_shop',
+      'bg_rest',
+      'bg_locker',
+      'bg_lostfound',
+      ...Object.values(ART_ICON),
+    ];
+    for (const id of ids) {
       if (!this.textures.exists(spriteKey(id))) this.load.image(spriteKey(id), `sprites/${id}.png`);
     }
   }
@@ -64,7 +81,7 @@ export class ShopScene extends NodeScene {
     this.offers = [];
     this.carriedText = null;
     const { width: W, height: H } = this.scale;
-    shopBG(this, W, H);
+    this.add.image(0, 0, spriteKey('bg_shop')).setOrigin(0, 0).setDisplaySize(W, H).setDepth(0);
     const run = this.run;
     const rng = new RNG((run.seed ^ (run.battlesFought * 131 + ++run.shopVisits * 9771)) >>> 0);
 
@@ -121,7 +138,9 @@ export class ShopScene extends NodeScene {
   }
 
   private carriedLabel(): string {
-    const owned = this.run.artifacts.map((id) => ARTIFACTS.find((a) => a.id === id)?.glyph ?? '').join(' ');
+    const owned = this.run.artifacts
+      .map((id) => ARTIFACTS.find((a) => a.id === id)?.name ?? '')
+      .join(', ');
     return `carried: ${owned}`;
   }
 
@@ -131,27 +150,29 @@ export class ShopScene extends NodeScene {
       const def = getCardDef(id)!;
       const isSpell = def.type === 'spell';
       const frame = this.add.rectangle(0, 0, w, h, 0x1b1b1b);
-      const bg = this.add.rectangle(0, 0, w - 8, h - 8, isSpell ? 0x7e57c2 : 0xf5f0e1);
-      const icon = this.add.image(0, -52, spriteKey(id)).setScale(1.3);
+      const face = this.add
+        .image(0, 0, spriteKey(isSpell ? 'card_face_spell' : 'card_face_animal'))
+        .setDisplaySize(w - 8, h - 8);
+      const icon = this.add.image(0, -52, spriteKey(id)).setScale(0.65);
       const name = this.add
         .text(0, 42, def.name, {
           ...MONO,
-          fontSize: '15px',
+          fontSize: '19px',
           color: isSpell ? '#ffffff' : '#1b1b1b',
           fontStyle: 'bold',
           wordWrap: { width: w - 20 },
         })
         .setOrigin(0.5);
-      const price = this.add.text(0, 88, `${cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e', fontStyle: 'bold' }).setOrigin(0.5);
-      c.add([frame, bg, icon, name, price]);
+      const price = this.add.text(0, 88, `${cost} keys`, { ...MONO, fontSize: '17px', color: '#b3541e', fontStyle: 'bold' }).setOrigin(0.5);
+      c.add([frame, face, icon, name, price]);
     } else {
       const a = ARTIFACTS.find((x2) => x2.id === id)!;
       const frame = this.add.rectangle(0, 0, w, h, 0x1b1b1b);
       const bg = this.add.rectangle(0, 0, w - 8, h - 8, 0xf5f0e1);
-      const glyph = this.add.text(0, -58, a.glyph, { fontSize: '34px' }).setOrigin(0.5);
-      const name = this.add.text(0, -14, a.name, { ...MONO, fontSize: '16px', color: '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5);
-      const desc = this.add.text(0, 26, a.desc, { ...MONO, fontSize: '12px', color: '#5d4037', wordWrap: { width: w - 24 } }).setOrigin(0.5);
-      const price = this.add.text(0, 70, `${cost} keys`, { ...MONO, fontSize: '14px', color: '#b3541e', fontStyle: 'bold' }).setOrigin(0.5);
+      const glyph = this.add.image(0, -58, spriteKey(ART_ICON[a.id])).setScale(64 / 128);
+      const name = this.add.text(0, -14, a.name, { ...MONO, fontSize: '20px', color: '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5);
+      const desc = this.add.text(0, 26, a.desc, { ...MONO, fontSize: '15px', color: '#5d4037', wordWrap: { width: w - 24 } }).setOrigin(0.5);
+      const price = this.add.text(0, 70, `${cost} keys`, { ...MONO, fontSize: '17px', color: '#b3541e', fontStyle: 'bold' }).setOrigin(0.5);
       c.add([frame, bg, glyph, name, desc, price]);
     }
     c.setSize(w, h);
@@ -191,7 +212,7 @@ export class RestScene extends NodeScene {
   override create(): void {
     super.create();
     const { width: W, height: H } = this.scale;
-    restBG(this, W, H);
+    this.add.image(0, 0, spriteKey('bg_rest')).setOrigin(0, 0).setDisplaySize(W, H).setDepth(0);
     this.thinMode = false;
     pulpTitle(this, W / 2, 120, "KEEPER'S REST");
     this.add
@@ -225,12 +246,14 @@ export class RestScene extends NodeScene {
       const def = getCardDef(cardId)!;
       const c = this.add.container(x, y);
       const frame = this.add.rectangle(0, 0, cw, ch, 0x1b1b1b);
-      const bg = this.add.rectangle(0, 0, cw - 6, ch - 6, def.type === 'spell' ? 0x7e57c2 : 0xf5f0e1);
-      const icon = this.add.image(0, -26, spriteKey(cardId)).setScale(0.8);
+      const face = this.add
+        .image(0, 0, spriteKey(def.type === 'spell' ? 'card_face_spell' : 'card_face_animal'))
+        .setDisplaySize(cw - 6, ch - 6);
+      const icon = this.add.image(0, -26, spriteKey(cardId)).setScale(0.4);
       const name = this.add
-        .text(0, 44, def.name.split(' ')[0], { ...MONO, fontSize: '11px', color: def.type === 'spell' ? '#ffffff' : '#1b1b1b' })
+        .text(0, 44, def.name.split(' ')[0], { ...MONO, fontSize: '14px', color: def.type === 'spell' ? '#ffffff' : '#1b1b1b' })
         .setOrigin(0.5);
-      c.add([frame, bg, icon, name]);
+      c.add([frame, face, icon, name]);
       c.setSize(cw, ch);
       c.setInteractive({ useHandCursor: true });
       c.on('pointerdown', () => {
@@ -250,7 +273,7 @@ export class StarterScene extends NodeScene {
   override create(): void {
     super.create();
     const { width: W, height: H } = this.scale;
-    lockerBG(this, W, H);
+    this.add.image(0, 0, spriteKey('bg_locker')).setOrigin(0, 0).setDisplaySize(W, H).setDepth(0);
     const run = this.run;
     const rng = new RNG((run.seed ^ 0x5eed5701) >>> 0);
     pulpTitle(this, W / 2, 120, "KEEPER'S LOCKER");
@@ -268,9 +291,9 @@ export class StarterScene extends NodeScene {
       const c = this.add.container(x, 560).setDepth(3);
       const frame = this.add.rectangle(0, 0, cw, 240, 0x1b1b1b);
       const bg = this.add.rectangle(0, 0, cw - 8, 232, 0xf5f0e1);
-      const glyph = this.add.text(0, -70, a.glyph, { fontSize: '40px' }).setOrigin(0.5);
-      const name = this.add.text(0, -10, a.name, { ...MONO, fontSize: '16px', color: '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5);
-      const desc = this.add.text(0, 40, a.desc, { ...MONO, fontSize: '12px', color: '#5d4037', wordWrap: { width: cw - 24 } }).setOrigin(0.5);
+      const glyph = this.add.image(0, -70, spriteKey(ART_ICON[a.id])).setScale(72 / 128);
+      const name = this.add.text(0, -10, a.name, { ...MONO, fontSize: '20px', color: '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5);
+      const desc = this.add.text(0, 40, a.desc, { ...MONO, fontSize: '15px', color: '#5d4037', wordWrap: { width: cw - 24 } }).setOrigin(0.5);
       c.add([frame, bg, glyph, name, desc]);
       c.setSize(cw, 240);
       c.setInteractive({ useHandCursor: true });
@@ -293,7 +316,7 @@ export class TreasureScene extends NodeScene {
   override create(): void {
     super.create();
     const { width: W, height: H } = this.scale;
-    lostFoundBG(this, W, H);
+    this.add.image(0, 0, spriteKey('bg_lostfound')).setOrigin(0, 0).setDisplaySize(W, H).setDepth(0);
     this.opened = false;
     pulpTitle(this, W / 2, 120, 'LOST & FOUND');
     this.add
@@ -311,7 +334,7 @@ export class TreasureScene extends NodeScene {
       if (unowned.length) {
         const a = unowned[Math.floor(Math.random() * unowned.length)];
         this.run.addArtifact(a.id);
-        result.setText(`YOU FOUND: ${a.glyph} ${a.name}`);
+        result.setText(`YOU FOUND: ${a.name}`);
       } else {
         this.run.keys += 50;
         result.setText('ALL OWNED: +50 KEYS');

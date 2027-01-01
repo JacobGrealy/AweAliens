@@ -17,8 +17,8 @@ export const TIERS: Record<string, TierDef[]> = {
   ],
   reggy_armadillo: [
     { tier: 1, hpMult: 1, dmgMult: 1, sprite: 'armadillo' },
-    { tier: 2, hpMult: 2, dmgMult: 1, sprite: 'armadillo_t2' },
-    { tier: 3, hpMult: 3.5, dmgMult: 1, sprite: 'armadillo_t3' },
+    { tier: 2, hpMult: 2, dmgMult: 1.6, reach: true, sprite: 'armadillo_t2' },
+    { tier: 3, hpMult: 3.5, dmgMult: 1.6, reach: true, ability: 'knockback', sprite: 'armadillo_t3' },
   ],
   henry_groundhog: [
     { tier: 1, hpMult: 1, dmgMult: 1, sprite: 'groundhog' },

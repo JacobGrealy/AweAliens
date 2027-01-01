@@ -146,8 +146,8 @@ Single currency, **Keys** — the monkeys scavenge them to unlock enclosures and
 |------|------|-----:|---:|----------|--------------|
 | **Scamper the Monkey** | Producer | 50 | 200 | +25 Keys every 7 s | Sunflower |
 | **Chip the Chipmunk** | Shooter | 100 | 200 | Acorn pellet, 20 dmg / 1.4 s | Peashooter |
-| **Sir Reggy the Armadillo** | Wall | 50 | 1500 | Blocks; at 0 HP rolls away in a dust cloud (gag) | Wall-nut |
-| **Henry the Groundhog** | Mine | 25 | 200 | 12 s arm time, then explodes on contact for 900 dmg | Potato Mine |
+| **Sir Reggy the Armadillo** | Wall/melee | 50 | 900 | Slow sword slashes (45 dmg / 1.6 s) at anything within a cell; T2 reach extends to 2 cells; T3 shield bash knocks invaders back a cell + stuns; at 0 HP rolls away in a dust cloud (gag) | Wall-nut + hedge knight |
+| **Henry the Groundhog** | Mine/trapdoor | 25 | 200 | Digs for 5 s, hops in, then yanks the first alien onto his cell underground for 900 dmg — the hole closes behind him (one use) | Potato Mine + trapdoor |
 | **Skunk Gas** *(spell)* | Spell | 75 | — | 3×3 gas: 900 dmg + 3 s stun | Cherry Bomb / Jalapeño |
 
 ### Zone 1+ additions

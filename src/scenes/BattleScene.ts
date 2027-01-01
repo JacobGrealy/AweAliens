@@ -6,7 +6,7 @@ import { runEncounters, runDraftPool, zoneName } from '../config/zones';
 import { STARTER_DECK, deckToList } from '../config/deck';
 import { getCardDef } from '../config/registry';
 import { ANIMALS } from '../config/animals';
-import { SPRITE_IDS, spriteKey } from '../ui/icons';
+import { ALL_ASSET_IDS, ANIM_IDS, ANIM_BACK_IDS, WALK_IDS, spriteKey, tierSprite } from '../ui/icons';
 import type { AnimalEntity, AlienEntity } from '../core/types';
 import { sfx, unlockAudio } from '../audio/sfx';
 import { ARTIFACTS } from '../config/artifacts';
@@ -16,6 +16,25 @@ const CARD_H = LAYOUT.cardH;
 
 const MONO = { fontFamily: 'monospace' } as const;
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
+
+// ---- board unit presentation ----
+/** Animal art sits this much higher than its cell centre, so a unit reads as
+ *  standing up in its lane instead of floating in the middle of the tile. Its
+ *  top is allowed to cross into the cell above (which is drawn in front of it
+ *  when that unit is lower on screen — see unitDepth). */
+const UNIT_LIFT = 14;
+/** Animal art centre, relative to the cell centre (was -4 pre-lift). */
+const UNIT_ART_Y = -4 - UNIT_LIFT;
+/** Soft oval shadow blob: an in-engine radial gradient, no art pipeline. */
+const SHADOW_TEX = 'spr_shadow_blob';
+const SHADOW_W = 128; // gradient canvas (squashed into an oval)
+const SHADOW_H = 40;
+/** Depth band for board units. Depth rises with screen y inside the band, so
+ *  the unit lowest on screen (nearest the back wall) draws in front of the
+ *  ones behind it. The band sits above the lawn and selection overlays (0-6)
+ *  and below the zoo arch (25), saucers (58), projectiles (60) and HUD (90+). */
+const UNIT_DEPTH_FAR = 7; // top of the lawn
+const UNIT_DEPTH_NEAR = 24; // bottom of the lawn, at the back wall
 
 /**
  * BattleScene — renders the headless `Battle` and forwards input.
@@ -55,7 +74,131 @@ export class BattleScene extends Phaser.Scene {
   }
 
   preload(): void {
-    for (const id of SPRITE_IDS) this.load.image(spriteKey(id), `sprites/${id}.png`);
+    for (const id of ALL_ASSET_IDS) this.load.image(spriteKey(id), `sprites/${id}.png`);
+    // Idle-animation sheets (optional; a missing file just logs a 404 and the
+    // still sprite is used instead). Loaded as spritesheets so Phaser creates
+    // the numeric frames 0..N itself.
+    for (const id of ANIM_IDS) {
+      this.load.spritesheet(`anim_${id}`, `sprites/anim_${id}.png`, {
+        frameWidth: 128,
+        frameHeight: 128,
+      });
+      this.load.json(`animf_${id}`, `sprites/anim_${id}.json`);
+    }
+    // Walk-cycle sheets (optional subset: the marching aliens). Missing files
+    // just 404 and the idle anim keeps playing while the sprite slides.
+    for (const id of WALK_IDS) {
+      this.load.spritesheet(`anim_${id}_walk`, `sprites/anim_${id}_walk.png`, {
+        frameWidth: 128,
+        frameHeight: 128,
+      });
+      this.load.json(`animf_${id}_walk`, `sprites/anim_${id}_walk.json`);
+    }
+    // Back-facing idle sheets for the lawn units (optional subset).
+    for (const id of ANIM_BACK_IDS) {
+      this.load.spritesheet(`anim_${id}_back`, `sprites/anim_${id}_back.png`, {
+        frameWidth: 128,
+        frameHeight: 128,
+      });
+      this.load.json(`animf_${id}_back`, `sprites/anim_${id}_back.json`);
+    }
+    // Capture-attack sheets (optional subset: the marching aliens).
+    for (const id of WALK_IDS) {
+      this.load.spritesheet(`anim_${id}_catch`, `sprites/anim_${id}_catch.png`, {
+        frameWidth: 128,
+        frameHeight: 128,
+      });
+      this.load.json(`animf_${id}_catch`, `sprites/anim_${id}_catch.json`);
+    }
+  }
+
+  /** Build idle animations from sprite sheets written by the clip post-pass.
+   *  Missing sheets are skipped; the still sprite is used instead. */
+  private buildAnims(): void {
+    for (const id of ANIM_IDS) {
+      const tex = `anim_${id}`;
+      if (!this.textures.exists(tex)) continue;
+      // The sheet grid is padded to a full 16x8 (128 slots) but only the
+      // manifest's frames carry art; playing the padding slots would flash
+      // blank frames once per loop. Clamp to the manifest count.
+      let count = this.textures.get(tex).frameTotal;
+      const jsonKey = `animf_${id}`;
+      if (this.cache.json.exists(jsonKey)) {
+        const meta = this.cache.json.get(jsonKey) as { frames: unknown[] };
+        count = Math.min(count, meta.frames.length);
+      }
+      const key = `idle_${id}`;
+      if (!this.anims.exists(key)) {
+        this.anims.create({
+          key,
+          frames: this.anims.generateFrameNumbers(tex, { start: 0, end: count - 1 }),
+          frameRate: 24,
+          repeat: -1,
+        });
+      }
+    }
+    // Walk cycles for the marching aliens; same clamp-to-manifest rule.
+    for (const id of WALK_IDS) {
+      const tex = `anim_${id}_walk`;
+      if (!this.textures.exists(tex)) continue;
+      let count = this.textures.get(tex).frameTotal;
+      const jsonKey = `animf_${id}_walk`;
+      if (this.cache.json.exists(jsonKey)) {
+        const meta = this.cache.json.get(jsonKey) as { frames: unknown[] };
+        count = Math.min(count, meta.frames.length);
+      }
+      const key = `walk_${id}`;
+      if (!this.anims.exists(key)) {
+        this.anims.create({
+          key,
+          frames: this.anims.generateFrameNumbers(tex, { start: 0, end: count - 1 }),
+          frameRate: 24,
+          repeat: -1,
+        });
+      }
+    }
+    // Back-facing idles for the lawn units (they face the incoming aliens);
+    // same clamp-to-manifest rule.
+    for (const id of ANIM_BACK_IDS) {
+      const tex = `anim_${id}_back`;
+      if (!this.textures.exists(tex)) continue;
+      let count = this.textures.get(tex).frameTotal;
+      const jsonKey = `animf_${id}_back`;
+      if (this.cache.json.exists(jsonKey)) {
+        const meta = this.cache.json.get(jsonKey) as { frames: unknown[] };
+        count = Math.min(count, meta.frames.length);
+      }
+      const key = `idleback_${id}`;
+      if (!this.anims.exists(key)) {
+        this.anims.create({
+          key,
+          frames: this.anims.generateFrameNumbers(tex, { start: 0, end: count - 1 }),
+          frameRate: 24,
+          repeat: -1,
+        });
+      }
+    }
+    // Capture-attack cycles for the marching aliens (they try to catch the
+    // animals, not eat them); same clamp-to-manifest rule.
+    for (const id of WALK_IDS) {
+      const tex = `anim_${id}_catch`;
+      if (!this.textures.exists(tex)) continue;
+      let count = this.textures.get(tex).frameTotal;
+      const jsonKey = `animf_${id}_catch`;
+      if (this.cache.json.exists(jsonKey)) {
+        const meta = this.cache.json.get(jsonKey) as { frames: unknown[] };
+        count = Math.min(count, meta.frames.length);
+      }
+      const key = `catch_${id}`;
+      if (!this.anims.exists(key)) {
+        this.anims.create({
+          key,
+          frames: this.anims.generateFrameNumbers(tex, { start: 0, end: count - 1 }),
+          frameRate: 24,
+          repeat: -1,
+        });
+      }
+    }
   }
 
   create(): void {
@@ -68,6 +211,8 @@ export class BattleScene extends Phaser.Scene {
     this.projViews.clear();
     this.keyViews.clear();
     this.handViews.clear();
+    this.buildAnims();
+    this.buildShadowTexture();
     this.input.on('pointerdown', () => unlockAudio());
 
     let run = this.game.registry.get('run') as Run | undefined;
@@ -153,75 +298,12 @@ export class BattleScene extends Phaser.Scene {
       return seed / 4294967296;
     };
 
-    // ---- atomic-age night sky + stars + ray-ring moon ----
-    const sky = this.add.graphics().setDepth(-3);
-    sky.fillGradientStyle(0x0b2733, 0x0b2733, 0x175a52, 0x175a52, 1);
-    sky.fillRect(0, 0, W, bottom + 90);
-    for (let i = 0; i < 90; i++) {
-      const sx = rnd() * W;
-      const sy = rnd() * (lawnY - 20);
-      sky.fillStyle(0xf6e7c1, 0.4 + rnd() * 0.5);
-      sky.fillCircle(sx, sy, rnd() > 0.85 ? 2 : 1);
-    }
-    for (let i = 0; i < 6; i++) {
-      const sx = rnd() * W;
-      const sy = rnd() * (lawnY - 30);
-      sky.lineStyle(1, 0xf6e7c1, 0.8);
-      sky.lineBetween(sx - 4, sy, sx + 4, sy);
-      sky.lineBetween(sx, sy - 4, sx, sy + 4);
-    }
-    const mx = W - 46;
-    const my = 92;
-    sky.lineStyle(2, 0xf6e7c1, 0.25);
-    sky.strokeCircle(mx, my, 40);
-    sky.strokeCircle(mx, my, 52);
-    sky.fillStyle(0xf6e7c1, 0.18);
-    sky.fillCircle(mx, my, 34);
-    sky.fillStyle(0xfaf3dc, 1);
-    sky.fillCircle(mx, my, 26);
-    sky.fillStyle(0xe8dcb8, 1);
-    sky.fillCircle(mx - 7, my - 5, 5);
-    sky.fillCircle(mx + 5, my + 7, 3);
-
-    // ---- distant hills ----
-    const hills = this.add.graphics().setDepth(-2);
-    hills.fillStyle(0x0d4a44, 1);
-    hills.fillEllipse(110, lawnY + 6, 430, 96);
-    hills.fillEllipse(580, lawnY + 8, 500, 104);
-    hills.fillStyle(0x0a3a36, 1);
-    hills.fillEllipse(350, lawnY + 12, 560, 92);
-
-    // ---- zoo tree line (stands on the horizon behind the hedge) ----
-    const trees = this.add.graphics().setDepth(-2);
-    const tree = (x: number, s: number, tone: number): void => {
-      const y = lawnY;
-      trees.fillStyle(0x05201d, 1);
-      trees.fillRect(x - 3 * s, y - 16 * s, 6 * s, 18 * s);
-      trees.fillStyle(tone, 1);
-      trees.fillCircle(x, y - 26 * s, 15 * s);
-      trees.fillCircle(x - 10 * s, y - 18 * s, 11 * s);
-      trees.fillCircle(x + 10 * s, y - 18 * s, 11 * s);
-      trees.fillStyle(0xb2dfdb, 0.08);
-      trees.fillCircle(x - 5 * s, y - 30 * s, 7 * s);
-    };
-    tree(60, 1.1, 0x0d4a44);
-    tree(200, 0.85, 0x0a3a36);
-    tree(410, 1.2, 0x0d4a44);
-    tree(600, 0.9, 0x0a3a36);
-    tree(695, 0.7, 0x0d4a44);
-
-    // ---- enclosure hedge along the top edge ----
-    const hedge = this.add.graphics().setDepth(-1);
-    hedge.fillStyle(0x062824, 1);
-    hedge.fillRect(0, lawnY - 6, W, 10);
-    for (let hx = 8; hx < W; hx += 26) {
-      const r = 12 + ((hx * 7919) % 7);
-      hedge.fillStyle(hx % 52 === 8 ? 0x0a3a36 : 0x07322d, 1);
-      hedge.fillCircle(hx, lawnY - 8, r);
-      hedge.fillStyle(0xb2dfdb, 0.06);
-      hedge.fillCircle(hx - 4, lawnY - 12, r * 0.4);
-    }
-    // (night sky: no clouds — stars + moon carry the atmosphere)
+    // ---- rendered night-sky horizon strip (ComfyUI bg_battle_sky) ----
+    this.add
+      .image(0, 0, spriteKey('bg_battle_sky'))
+      .setOrigin(0, 0)
+      .setDisplaySize(W, 256)
+      .setDepth(-3);
 
     // ---- slow night-mist drift ----
     const mist = (x: number, y: number, s: number, a: number, dur: number): void => {
@@ -405,9 +487,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.hudPanel = this.add.graphics().setDepth(99);
     this.keysText = this.add
-      .text(LAYOUT.hudX, 14, '🔑 0', { ...DISPLAY, fontSize: '30px', color: '#b3541e' })
+      .text(LAYOUT.hudX + 44, 14, '0', { ...DISPLAY, fontSize: '30px', color: '#b3541e' })
       .setOrigin(0, 0)
       .setDepth(100);
+    this.add.image(LAYOUT.hudX + 24, 32, spriteKey('icon_key')).setScale(40 / 128).setDepth(100);
 
     // Draw pacer + deck/discard strip (just above the hand).
     const stripY = this.scale.height - 26;
@@ -596,13 +679,29 @@ export class BattleScene extends Phaser.Scene {
           sfx.merge();
           break;
         }
-        case 'explosion': {
+        case 'trapdoor': {
           const p = this.cellToXY(ev.col, ev.row);
-          this.flashCircle(p.x, p.y, 0xff9800, 56);
-          this.ringFlash(p.x, p.y, 0xffcc80, 40);
-          this.sparks(p.x, p.y, 0xffb74d, 16);
-          this.puff(p.x, p.y, 0x8d6e63, 8, 30);
+          this.flashCircle(p.x, p.y + 14, 0x6d4c41, 48);
+          this.ringFlash(p.x, p.y + 14, 0x8d6e63, 36);
+          this.sparks(p.x, p.y + 10, 0xa1887f, 10);
+          this.puff(p.x, p.y + 16, 0x8d6e63, 10, 26);
           sfx.boom();
+          break;
+        }
+        case 'melee': {
+          const p = this.cellToXY(ev.col, ev.row);
+          const owner = this.battle.animals.find((x) => x.col === ev.col && x.row === ev.row);
+          const v = owner ? this.animalViews.get(owner.id) : undefined;
+          if (v) {
+            // Lunge the rig (not the view — syncAnimals repositions views
+            // every frame; animateRigs never touches rig.x).
+            const rig = v.getData('rig') as Phaser.GameObjects.Container;
+            this.tweens.add({ targets: rig, x: 16, duration: 70, yoyo: true, ease: 'Quad.out' });
+          }
+          const av = this.alienViews.get(ev.targetId);
+          const sp = av ? { x: av.x - 20, y: av.y - 6 } : { x: p.x + 56, y: p.y - 8 };
+          this.sparks(sp.x, sp.y, 0xffffff, 6);
+          sfx.pop();
           break;
         }
         case 'gas': {
@@ -809,6 +908,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const p = this.cellToXY(a.col, a.row);
       view.setPosition(p.x, p.y);
+      view.setDepth(this.unitDepth(p.y));
       this.updateAnimalView(view, a);
     }
     for (const [id, view] of this.animalViews) {
@@ -819,29 +919,169 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** Soft oval shadow blob used under every board unit. Drawn once per game
+   *  into a canvas texture: a radial alpha gradient squashed into an ellipse,
+   *  so the falloff is smooth instead of a hard flat ellipse. */
+  private buildShadowTexture(): void {
+    if (this.textures.exists(SHADOW_TEX)) return;
+    const tex = this.textures.createCanvas(SHADOW_TEX, SHADOW_W, SHADOW_H);
+    if (!tex) return;
+    const ctx = tex.getContext();
+    ctx.clearRect(0, 0, SHADOW_W, SHADOW_H);
+    ctx.save();
+    ctx.translate(SHADOW_W / 2, SHADOW_H / 2);
+    ctx.scale(1, SHADOW_H / SHADOW_W); // squash the circle into an oval
+    const r = SHADOW_W / 2;
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    grad.addColorStop(0, 'rgba(0,0,0,0.5)');
+    grad.addColorStop(0.5, 'rgba(0,0,0,0.3)');
+    grad.addColorStop(0.8, 'rgba(0,0,0,0.1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    tex.refresh();
+  }
+
+  /** A shadow blob sized (w x h) and centred on (x, y). */
+  private makeShadow(x: number, y: number, w: number, h: number): Phaser.GameObjects.Image {
+    return this.add.image(x, y, SHADOW_TEX).setDisplaySize(w, h);
+  }
+
+  /** Draw depth for a board unit at screen y: the lower a unit sits, the closer
+   *  it is to the camera, so it paints over the units behind it. */
+  private unitDepth(y: number): number {
+    const span = GRID.cols * LAYOUT.cellH;
+    const t = Phaser.Math.Clamp((y - LAYOUT.lawnY) / span, 0, 1);
+    return UNIT_DEPTH_FAR + t * (UNIT_DEPTH_NEAR - UNIT_DEPTH_FAR);
+  }
+
+  /** Display scale that makes a unit's opaque subject fill its board cell.
+   *  Measures the alpha bbox of the texture's first frame once, then caches.
+   *  The bbox is measured in the frame's own pixel space (the stills are 256px
+   *  and the anim frames 128px), because the returned scale multiplies that
+   *  same space — measuring in a normalised box made every 256px still ~2x
+   *  too large (T2/T3 units towered over the T1 clips). */
+  private unitScaleCache = new Map<string, number>();
+  private unitScale(texKey: string): number {
+    const hit = this.unitScaleCache.get(texKey);
+    if (hit !== undefined) return hit;
+    let s = 0.6;
+    const tex = this.textures.get(texKey);
+    const frame = tex && tex.frameTotal ? tex.get(0) : undefined;
+    const src = tex && frame ? tex.getSourceImage() : undefined;
+    if (src && frame) {
+      // Probe at up to 256px on the long side, keeping the frame's own pixels
+      // proportional, so bbox x (1/probe) maps straight back to frame pixels.
+      const probe = Math.min(1, 256 / Math.max(frame.cutWidth, frame.cutHeight));
+      const pw = Math.max(1, Math.round(frame.cutWidth * probe));
+      const ph = Math.max(1, Math.round(frame.cutHeight * probe));
+      const cv = document.createElement('canvas');
+      cv.width = pw;
+      cv.height = ph;
+      const ctx = cv.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(
+          src as CanvasImageSource,
+          frame.cutX,
+          frame.cutY,
+          frame.cutWidth,
+          frame.cutHeight,
+          0,
+          0,
+          pw,
+          ph,
+        );
+        const d = ctx.getImageData(0, 0, pw, ph).data;
+        let minX = pw;
+        let maxX = -1;
+        let minY = ph;
+        let maxY = -1;
+        for (let y = 0; y < ph; y++) {
+          for (let x = 0; x < pw; x++) {
+            if (d[(y * pw + x) * 4 + 3] > 8) {
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+            }
+          }
+        }
+        const bw = (maxX - minX + 1) / probe;
+        const bh = (maxY - minY + 1) / probe;
+        if (bw > 0 && bh > 0) {
+          // cell is 116x110; let the subject fill ~94px tall / ~100px wide
+          s = Math.min(2, Math.max(0.2, Math.min(100 / bw, 94 / bh)));
+        }
+      }
+    }
+    this.unitScaleCache.set(texKey, s);
+    return s;
+  }
+
   private makeAnimalView(a: AnimalEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const shadow = this.add.ellipse(0, 32, 54, 12, 0x000000, 0.26);
+    // Ground shadow: sits at the bottom of the cell, just under the lifted
+    // art's feet (art bottom = UNIT_ART_Y + ~47).
+    const shadow = this.makeShadow(0, 38, 66, 20);
     const rig = this.add.container(0, 0);
-    const spr = this.add.image(0, -4, spriteKey(a.cardId)).setScale(74 / 64);
+    const sprId = tierSprite(a.cardId, a.tier);
+    const animKey = `idle_${a.cardId}`;
+    const backAnimKey = `idleback_${a.cardId}`;
+    // Facing: lawn units face the incoming aliens (top of the board). Priority:
+    // back-facing idle clip > back-facing still > front idle clip > front still.
+    const backStillKey = spriteKey(`${sprId}_back`);
+    const frontAnim =
+      a.tier === 1 && this.anims.exists(animKey) && this.textures.exists(`anim_${a.cardId}`);
+    let tex: string;
+    let anim: string | undefined;
+    if (a.tier === 1 && this.anims.exists(backAnimKey) && this.textures.exists(`anim_${a.cardId}_back`)) {
+      tex = `anim_${a.cardId}_back`;
+      anim = backAnimKey;
+    } else if (this.textures.exists(backStillKey)) {
+      tex = backStillKey;
+    } else if (frontAnim) {
+      tex = `anim_${a.cardId}`;
+      anim = animKey;
+    } else {
+      tex = spriteKey(sprId);
+    }
+    const spr: Phaser.GameObjects.Image = anim
+      ? this.add.sprite(0, UNIT_ART_Y, tex).play(anim)
+      : this.add.image(0, UNIT_ART_Y, tex);
+    spr.setScale(this.unitScale(tex));
     rig.add(spr);
     const tierLabel = this.add
-      .text(26, -30, '', { ...MONO, fontSize: '15px', color: '#ffff00', fontStyle: 'bold' })
+      .text(40, -46 - UNIT_LIFT, '', { ...MONO, fontSize: '15px', color: '#ffff00', fontStyle: 'bold' })
       .setOrigin(0.5);
-    const hpBg = this.add.rectangle(0, 49, 60, 6, 0x263238);
-    const hpFill = this.add.rectangle(-30, 49, 60, 6, 0x66bb6a).setOrigin(0, 0.5);
+    const hpBg = this.add.rectangle(0, 56, 72, 6, 0x263238);
+    const hpFill = this.add.rectangle(-36, 56, 72, 6, 0x66bb6a).setOrigin(0, 0.5);
     const warn = this.add
-      .text(0, 14, '', { ...MONO, fontSize: '18px', color: '#ff1744', fontStyle: 'bold' })
+      .text(0, 14 - UNIT_LIFT, '', { ...MONO, fontSize: '18px', color: '#ff1744', fontStyle: 'bold' })
       .setOrigin(0.5)
       .setVisible(false);
-    c.add([shadow, rig, tierLabel, hpBg, hpFill, warn]);
+    // Burrowed-mine marker: Henry's hole. Rendered prop when the texture is
+    // loaded, flat dark ellipse otherwise.
+    const hole = this.textures.exists('spr_prop_hole')
+      ? this.add
+          .image(0, 10, 'spr_prop_hole')
+          .setScale(this.unitScale('spr_prop_hole'))
+          .setVisible(false)
+      : this.add.ellipse(0, 30, 86, 26, 0x211a14, 0.95).setVisible(false);
+    c.add([shadow, hole, rig, tierLabel, hpBg, hpFill, warn]);
     c.setData('rig', rig);
     c.setData('spr', spr);
     c.setData('phase', Math.random() * Math.PI * 2);
     c.setData('spawned', false);
+    c.setData('shadow', shadow);
+    c.setData('hole', hole);
     c.setData('hpFill', hpFill);
+    c.setData('hpBg', hpBg);
     c.setData('tierLabel', tierLabel);
     c.setData('warn', warn);
+    c.setData('tier', a.tier);
     this.tweens.add({
       targets: rig,
       scale: 1,
@@ -854,6 +1094,20 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private updateAnimalView(view: Phaser.GameObjects.Container, a: AnimalEntity): void {
+    // Merges keep the survivor's id, so its view persists across the tier-up;
+    // swap the idle clip for the tier still the moment the tier changes.
+    const shownTier = (view.getData('tier') as number | undefined) ?? a.tier;
+    if (a.tier !== shownTier) this.swapTierSprite(view, a);
+    // Burrowed mines (Henry) vanish into their hole: hide the unit, its bar
+    // and its shadow, show the hole marker instead.
+    const burrowed = !!a.burrowed;
+    view.setData('burrowed', burrowed);
+    const rig = view.getData('rig') as Phaser.GameObjects.Container;
+    const hole = view.getData('hole') as Phaser.GameObjects.Components.Visible;
+    const shadow = view.getData('shadow') as Phaser.GameObjects.Components.Visible;
+    rig.setVisible(!burrowed);
+    hole.setVisible(burrowed);
+    shadow.setVisible(!burrowed);
     const frac = Math.max(0, a.hp / a.maxHp);
     const last = (view.getData('lastFrac') as number | undefined) ?? 1;
     if (frac < last - 0.001) {
@@ -862,19 +1116,51 @@ export class BattleScene extends Phaser.Scene {
     }
     view.setData('lastFrac', frac);
     const hpFill = view.getData('hpFill') as Phaser.GameObjects.Rectangle;
+    hpFill.setVisible(!burrowed);
     hpFill.scaleX = frac;
     hpFill.fillColor = frac > 0.5 ? 0x4caf50 : frac > 0.25 ? 0xffc107 : 0xef5350;
+    (view.getData('hpBg') as Phaser.GameObjects.Rectangle).setVisible(!burrowed);
     const tierLabel = view.getData('tierLabel') as Phaser.GameObjects.Text;
-    tierLabel.setText(a.tier > 1 ? `T${a.tier}` : '');
+    tierLabel.setVisible(!burrowed);
+    // setText re-renders the text canvas + re-uploads its texture even when the
+    // string is unchanged; per-unit per-frame calls collapse the loop fps.
+    const tierStr = a.tier > 1 ? `T${a.tier}` : '';
+    if (tierLabel.text !== tierStr) tierLabel.setText(tierStr);
     const warn = view.getData('warn') as Phaser.GameObjects.Text;
     const def = ANIMALS[a.cardId];
-    if (def?.special === 'mine') {
-      warn.setText(a.armed ? '!' : `${Math.max(0, Math.ceil(a.armTimer ?? 0))}`).setVisible(true);
+    if (def?.special === 'mine' && !burrowed) {
+      // still digging: show the countdown; once under, the hole IS the indicator
+      const warnStr = `${Math.max(0, Math.ceil(a.armTimer ?? 0))}`;
+      if (!warn.visible) warn.setVisible(true);
+      if (warn.text !== warnStr) warn.setText(warnStr);
     } else if (a.stunned && a.stunned > 0) {
-      warn.setText('zZ').setVisible(true);
+      if (!warn.visible) warn.setVisible(true);
+      if (warn.text !== 'zZ') warn.setText('zZ');
     } else {
-      warn.setVisible(false);
+      if (warn.visible) warn.setVisible(false);
     }
+  }
+
+  /** Evolve a unit in place: retire its idle clip and show the tier still.
+   *  Tiers only ever go up (merge.ts), so a still Image suffices from T2 on. */
+  private swapTierSprite(view: Phaser.GameObjects.Container, a: AnimalEntity): void {
+    const rig = view.getData('rig') as Phaser.GameObjects.Container;
+    const old = view.getData('spr') as Phaser.GameObjects.Sprite | undefined;
+    if (old) {
+      // Stop the clip before destroying so the AnimationManager drops it.
+      const oldAnim = old.anims;
+      if (oldAnim?.isPlaying) oldAnim.stop();
+      old.destroy();
+    }
+    // Lawn units face the incoming aliens: prefer the back-facing tier still.
+    const baseId = tierSprite(a.cardId, a.tier);
+    const backKey = spriteKey(`${baseId}_back`);
+    const texKey = this.textures.exists(backKey) ? backKey : spriteKey(baseId);
+    const spr: Phaser.GameObjects.Image = this.add.image(0, UNIT_ART_Y, texKey);
+    spr.setScale(this.unitScale(texKey));
+    rig.add(spr);
+    view.setData('spr', spr);
+    view.setData('tier', a.tier);
   }
 
   private syncAliens(): void {
@@ -890,6 +1176,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const p = this.alienXY(al);
       view.setPosition(p.x, p.y);
+      view.setDepth(this.unitDepth(p.y));
       this.updateAlienView(view, al);
     }
     for (const [id, view] of this.alienViews) {
@@ -902,15 +1189,20 @@ export class BattleScene extends Phaser.Scene {
 
   private makeAlienView(al: AlienEntity): Phaser.GameObjects.Container {
     const c = this.add.container(0, 0).setDepth(20);
-    const shadow = this.add.ellipse(0, 32, 48, 10, 0x000000, 0.26);
+    const shadow = this.makeShadow(0, 46, 60, 18);
     const rig = this.add.container(0, 0);
-    const body = this.add.image(0, -2, spriteKey(al.alienId)).setScale(68 / 64);
+    const animKey = `idle_${al.alienId}`;
+    const animated = this.anims.exists(animKey) && this.textures.exists(`anim_${al.alienId}`);
+    const body: Phaser.GameObjects.Image = animated
+      ? this.add.sprite(0, -2, `anim_${al.alienId}`).play(animKey)
+      : this.add.image(0, -2, spriteKey(al.alienId));
+    body.setScale(this.unitScale(animated ? `anim_${al.alienId}` : spriteKey(al.alienId)));
     rig.add(body);
-    const shieldBg = this.add.rectangle(0, 44, 56, 4, 0x263238);
-    const shieldFill = this.add.rectangle(-28, 44, 56, 4, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
-    const hpBg = this.add.rectangle(0, 50, 56, 5, 0x263238);
-    const hpFill = this.add.rectangle(-28, 50, 56, 5, 0xef5350).setOrigin(0, 0.5);
-    const stun = this.add.text(0, -42, '💫', { fontSize: '18px' }).setOrigin(0.5).setVisible(false);
+    const shieldBg = this.add.rectangle(0, 52, 72, 4, 0x263238);
+    const shieldFill = this.add.rectangle(-36, 52, 72, 4, 0x90caf9).setOrigin(0, 0.5).setVisible(false);
+    const hpBg = this.add.rectangle(0, 58, 72, 5, 0x263238);
+    const hpFill = this.add.rectangle(-36, 58, 72, 5, 0xef5350).setOrigin(0, 0.5);
+    const stun = this.add.text(0, -60, '💫', { fontSize: '18px' }).setOrigin(0.5).setVisible(false);
     c.add([shadow, rig, shieldBg, shieldFill, hpBg, hpFill, stun]);
     c.setData('rig', rig);
     c.setData('phase', Math.random() * Math.PI * 2);
@@ -941,6 +1233,23 @@ export class BattleScene extends Phaser.Scene {
     }
     view.setData('lastFrac', frac);
     const lx = view.getData('lastX') as number | undefined;
+    // Walk while marching, idle while planted (chomping, stunned, waiting at
+    // the line). A missing walk sheet falls back to idle and slides as before.
+    const bodySpr = view.getData('body') as Phaser.GameObjects.Sprite | undefined;
+    if (bodySpr?.anims) {
+      const moved = lx !== undefined && Math.abs(al.x - lx) > 0.0005;
+      const walkKey = `walk_${al.alienId}`;
+      const catchKey = `catch_${al.alienId}`;
+      // Pinned on an animal's cell: play the capture cycle. Marching: walk.
+      // Otherwise (or when a sheet is missing): idle.
+      const want =
+        al.eating > 0 && this.anims.exists(catchKey)
+          ? catchKey
+          : moved && this.anims.exists(walkKey)
+            ? walkKey
+            : `idle_${al.alienId}`;
+      if (this.anims.exists(want) && bodySpr.anims.currentAnim?.key !== want) bodySpr.play(want);
+    }
     if (lx !== undefined && al.x < lx && Math.random() < 0.05) this.puff(view.x, view.y + 26, 0x9e9e9e, 1, 8);
     view.setData('lastX', al.x);
     view.setData('eating', al.eating > 0);
@@ -952,10 +1261,17 @@ export class BattleScene extends Phaser.Scene {
       shieldFill.setVisible(false);
     }
     const stun = view.getData('stun') as Phaser.GameObjects.Text;
-    stun.setVisible(al.stunned > 0);
+    const stunned = al.stunned > 0;
+    if (stun.visible !== stunned) stun.setVisible(stunned);
     const body = view.getData('body') as Phaser.GameObjects.Image;
-    if (al.stunned > 0) body.setTint(0x9e9e9e);
-    else body.clearTint();
+    const tinted = (view.getData('tinted') as boolean | undefined) ?? false;
+    if (stunned && !tinted) {
+      body.setTint(0x9e9e9e);
+      view.setData('tinted', true);
+    } else if (!stunned && tinted) {
+      body.clearTint();
+      view.setData('tinted', false);
+    }
   }
 
   // ------------------------------------------------------------- presentation
@@ -963,7 +1279,17 @@ export class BattleScene extends Phaser.Scene {
     const t = now / 1000;
     for (const view of this.animalViews.values()) {
       if (!view.getData('spawned') || view.getData('punching')) continue;
+      if (view.getData('burrowed')) continue; // underground: rig is hidden
       const rig = view.getData('rig') as Phaser.GameObjects.Container;
+      // The idle clip IS the motion now; the procedural bob would fight it.
+      // Tier-swapped units show a still Image, which has no Anim component.
+      const spr = view.getData('spr') as Phaser.GameObjects.Sprite | undefined;
+      if (spr?.anims?.isPlaying) {
+        rig.y = 0;
+        rig.scaleX = 1;
+        rig.scaleY = 1;
+        continue;
+      }
       const ph = view.getData('phase') as number;
       const b = Math.sin(t * 2.4 + ph);
       rig.y = b * 3;
@@ -975,12 +1301,25 @@ export class BattleScene extends Phaser.Scene {
       const rig = view.getData('rig') as Phaser.GameObjects.Container;
       const ph = view.getData('phase') as number;
       if (view.getData('eating')) {
-        // chomp attack: rapid vertical squash while eating an animal
-        const ch = Math.sin(t * 22 + ph);
-        rig.scaleY = 1 + ch * 0.1;
-        rig.scaleX = 1 - ch * 0.06;
+        // Chomp fallback: rapid vertical squash while pinned on an animal —
+        // only when a capture-attack clip is not already driving the motion.
+        const bodySpr = view.getData('body') as Phaser.GameObjects.Sprite | undefined;
+        const playingCatch = (bodySpr?.anims?.currentAnim?.key ?? '').startsWith('catch_');
+        if (!playingCatch) {
+          const ch = Math.sin(t * 22 + ph);
+          rig.scaleY = 1 + ch * 0.1;
+          rig.scaleX = 1 - ch * 0.06;
+          rig.rotation = 0;
+          rig.y = 0;
+        }
+        continue;
+      }
+      const body = view.getData('body') as Phaser.GameObjects.Sprite | undefined;
+      if (body?.anims?.isPlaying) {
         rig.rotation = 0;
         rig.y = 0;
+        rig.scaleX = 1;
+        rig.scaleY = 1;
         continue;
       }
       // march walk cycle: hop + stride sway + foot-contact squash + lean
@@ -1214,19 +1553,23 @@ export class BattleScene extends Phaser.Scene {
     const h = CARD_H;
     const c = this.add.container(0, 0);
 
-    // Card body: shadow + rounded frame + face + inner border + name plate.
+    // Card body: shadow + rounded frame, rendered face texture, inner border + plate.
     const g = this.add.graphics();
     g.fillStyle(0x000000, 0.3);
     g.fillRoundedRect(-w / 2 + 3, -h / 2 + 6, w, h, 16);
     g.fillStyle(0x4e342e, 1);
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 16);
-    g.fillStyle(isSpell ? 0x7e57c2 : 0xf5f0e1, 1);
-    g.fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 12);
-    g.lineStyle(2, isSpell ? 0xb39ddb : 0xd7ccc8, 1);
-    g.strokeRoundedRect(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 9);
-    g.fillStyle(isSpell ? 0x5e35b1 : 0xe6ddc9, 1);
-    g.fillRect(-w / 2 + 6, h / 2 - 26, w - 12, 20);
     c.add(g);
+    const face = this.add
+      .image(0, 0, spriteKey(isSpell ? 'card_face_spell' : 'card_face_animal'))
+      .setDisplaySize(w - 12, h - 12);
+    c.add(face);
+    const g2 = this.add.graphics();
+    g2.lineStyle(2, isSpell ? 0xb39ddb : 0xd7ccc8, 1);
+    g2.strokeRoundedRect(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 9);
+    g2.fillStyle(isSpell ? 0x5e35b1 : 0xe6ddc9, 1);
+    g2.fillRect(-w / 2 + 6, h / 2 - 26, w - 12, 20);
+    c.add(g2);
 
     const border = this.add.graphics();
     border.lineStyle(4, 0xffff00, 1);
@@ -1239,15 +1582,15 @@ export class BattleScene extends Phaser.Scene {
     const costText = this.add
       .text(-w / 2 + 18, -h / 2 + 18, String(def.cost), {
         ...DISPLAY,
-        fontSize: '14px',
+        fontSize: '16px',
         color: '#3e2723',
       })
       .setOrigin(0.5);
-    const icon = this.add.image(0, -12, spriteKey(cardId)).setScale(0.7);
+    const icon = this.add.image(0, -12, spriteKey(cardId)).setScale(0.45);
     const name = this.add
       .text(0, h / 2 - 16, def.name, {
         ...DISPLAY,
-        fontSize: '12px',
+        fontSize: '15px',
         color: isSpell ? '#ffffff' : '#3e2723',
         wordWrap: { width: 122 },
       })
@@ -1264,13 +1607,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private updateHUD(): void {
-    this.keysText.setText(`🔑 ${this.battle.keys}`);
+    const keysStr = `${this.battle.keys}`;
+    if (this.keysText.text !== keysStr) this.keysText.setText(keysStr);
     const ws = this.battle.wavesSpawned;
     const tw = this.battle.totalWaves;
     this.hudPanel.clear();
     this.hudPanel.fillStyle(0xf6e7c1, 0.95);
     this.hudPanel.lineStyle(2, 0x1b1b1b, 0.9);
-    const kw = this.keysText.width + 28;
+    const kw = this.keysText.width + 68;
     this.hudPanel.fillRoundedRect(8, 8, kw, 48, 12);
     this.hudPanel.strokeRoundedRect(8, 8, kw, 48, 12);
     // wave progress bar with flag pips (replaces the old text banner)

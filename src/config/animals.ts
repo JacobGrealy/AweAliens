@@ -35,10 +35,13 @@ export const ANIMALS: Record<string, AnimalDef> = {
     role: 'wall',
     cost: 50,
     rarity: 'common',
-    hp: 1500,
+    hp: 900,
+    meleeDamage: 45,
+    meleeInterval: 1.6,
+    meleeRange: 1,
     sprite: 'armadillo',
     almanac:
-      'Sir Reggy the Armadillo blocks the advance. At 0 HP he rolls away in a dust cloud — a gag, not a defeat.',
+      'Sir Reggy the Armadillo holds the lane with sword and shield: slow slashes at anything within a cell. T2 longswords reach two cells out; T3 shield bashes knock invaders back a step. At 0 HP he rolls away in a dust cloud — a gag, not a defeat.',
   },
   henry_groundhog: {
     id: 'henry_groundhog',
@@ -50,10 +53,10 @@ export const ANIMALS: Record<string, AnimalDef> = {
     hp: 200,
     special: 'mine',
     armTime: 5,
-    explosionDamage: 900,
+    trapDamage: 900,
     sprite: 'groundhog',
     almanac:
-      'Henry the Groundhog waits underground, then explodes on contact. Give him 5 seconds to arm.',
+      'Henry the Groundhog digs a hole, hops in, and yanks the first alien that steps on it underground — the hole closes behind him. One trap per Henry. Give him 5 seconds to dig.',
   },
   rory_rooster: {
     id: 'rory_rooster',

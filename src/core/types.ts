@@ -30,8 +30,11 @@ export interface AnimalDef extends CardBase {
   fireRate?: number; // shots per second
   produce?: { amount: number; interval: number };
   special?: 'mine' | 'gas';
-  armTime?: number; // mines
-  explosionDamage?: number; // mines
+  armTime?: number; // mines: seconds to dig before Henry goes under
+  trapDamage?: number; // mines: trapdoor pull-in damage (single target)
+  meleeDamage?: number; // melee walls: damage per swing
+  meleeInterval?: number; // melee walls: seconds between swings
+  meleeRange?: number; // melee walls: cells ahead targeted (0 = his own cell)
 }
 
 export type SpellEffect = 'gas' | 'draw' | 'repair';
@@ -54,7 +57,8 @@ export interface TierDef {
   dmgMult: number;
   fireRateMult?: number;
   produceMult?: number;
-  ability?: 'piercing' | 'doubleProduce' | 'tripleProduce' | 'splash';
+  ability?: 'piercing' | 'doubleProduce' | 'tripleProduce' | 'splash' | 'knockback';
+  reach?: boolean; // melee walls: +1 cell of attack range
   sprite: string;
 }
 
@@ -123,8 +127,10 @@ export interface AnimalEntity {
   maxHp: number;
   produceTimer?: number;
   fireTimer?: number;
+  meleeTimer?: number;
   armTimer?: number;
   armed?: boolean;
+  burrowed?: boolean; // mines: underground in the trapdoor hole, untargetable
   stunned?: number;
 }
 
@@ -172,7 +178,8 @@ export type GameEvent =
   | { type: 'merged'; col: number; row: number; tier: number; cardId: string }
   | { type: 'keyCollected'; amount: number; col: number; row: number }
   | { type: 'keyProduced'; amount: number; col: number; row: number }
-  | { type: 'explosion'; col: number; row: number }
+  | { type: 'trapdoor'; col: number; row: number }
+  | { type: 'melee'; col: number; row: number; targetId: number }
   | { type: 'gas'; col: number; row: number; radius: number }
   | { type: 'leak'; row: number }
   | { type: 'alienDied'; alienId: string; row: number }

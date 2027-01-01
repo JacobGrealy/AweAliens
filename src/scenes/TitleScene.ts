@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { unlockAudio } from '../audio/sfx';
+import { spriteKey } from '../ui/icons';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const INK = { stroke: '#1b1b1b', strokeThickness: 8 } as const;
@@ -9,27 +10,16 @@ export class TitleScene extends Phaser.Scene {
     super('Title');
   }
 
+  preload(): void {
+    this.load.image(spriteKey('bg_title'), 'sprites/bg_title.png');
+  }
+
   create(): void {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    // ---- pulp night sky ----
-    const g = this.add.graphics();
-    g.fillGradientStyle(0x0b2733, 0x0b2733, 0x175a52, 0x175a52, 1);
-    g.fillRect(0, 0, W, H);
-    let seed = 7;
-    const rnd = (): number => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    for (let i = 0; i < 130; i++) {
-      g.fillStyle(0xf6e7c1, 0.4 + rnd() * 0.5);
-      g.fillCircle(rnd() * W, rnd() * H * 0.7, rnd() > 0.85 ? 2 : 1);
-    }
-    g.lineStyle(2, 0xf6e7c1, 0.25);
-    g.strokeCircle(W - 110, 150, 52);
-    g.fillStyle(0xfaf3dc, 1);
-    g.fillCircle(W - 110, 150, 34);
+    // ---- rendered night zoo backdrop (ComfyUI bg_title) ----
+    this.add.image(0, 0, spriteKey('bg_title')).setOrigin(0, 0).setDisplaySize(W, H).setDepth(-1);
 
     // ---- drifting saucer over the title ----
     const saucer = this.add.container(W / 2, 330);

@@ -19,7 +19,7 @@ export class DraftScene extends Phaser.Scene {
   }
 
   preload(): void {
-    for (const id of SPRITE_IDS) {
+    for (const id of [...SPRITE_IDS, 'card_face_animal', 'card_face_spell']) {
       if (!this.textures.exists(spriteKey(id))) this.load.image(spriteKey(id), `sprites/${id}.png`);
     }
   }
@@ -70,23 +70,25 @@ export class DraftScene extends Phaser.Scene {
     const isSpell = def.type === 'spell';
     const c = this.add.container(0, 0).setDepth(2);
     const frame = this.add.rectangle(0, 0, w, h, 0x5d4037);
-    const bg = this.add.rectangle(0, 0, w - 8, h - 8, isSpell ? 0x7e57c2 : 0xf5f0e1);
+    const face = this.add
+      .image(0, 0, spriteKey(isSpell ? 'card_face_spell' : 'card_face_animal'))
+      .setDisplaySize(w - 8, h - 8);
     const costBg = this.add.circle(-w / 2 + 24, -h / 2 + 24, 19, 0xffd700);
     const costT = this.add
       .text(-w / 2 + 24, -h / 2 + 24, String(def.cost), { ...MONO, fontSize: '19px', color: '#3e2723', fontStyle: 'bold' })
       .setOrigin(0.5);
-    const icon = this.add.image(0, -52, spriteKey(cardId)).setScale(1.6);
+    const icon = this.add.image(0, -52, spriteKey(cardId)).setScale(0.8);
     const name = this.add
       .text(0, 62, def.name, { ...MONO, fontSize: '18px', color: isSpell ? '#ffffff' : '#3e2723', fontStyle: 'bold' })
       .setOrigin(0.5);
     const role = this.add
       .text(0, 94, isSpell ? 'spell' : (def as { role?: string }).role ?? '', {
         ...MONO,
-        fontSize: '13px',
+        fontSize: '16px',
         color: isSpell ? '#e1bee7' : '#77655a',
       })
       .setOrigin(0.5);
-    c.add([frame, bg, costBg, costT, icon, name, role]);
+    c.add([frame, face, costBg, costT, icon, name, role]);
     c.setSize(w, h);
     c.setInteractive({ useHandCursor: true });
     c.on('pointerover', () => c.setScale(1.06));

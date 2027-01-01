@@ -187,9 +187,9 @@ export class Battle {
 
       if (target && target.hp > 0) {
         const tdef = ANIMALS[target.cardId];
-        if (tdef.special === 'mine' && target.armed) {
-          this.explodeMine(target);
-          continue; // alien took explosion damage; skip move/eat this tick
+        if (tdef.special === 'mine' && target.burrowed) {
+          this.triggerTrap(target, alien);
+          continue; // alien got pulled under; skip move/eat this tick
         }
         // eat
         alien.eating = target.id;
@@ -259,7 +259,32 @@ export class Battle {
 
       if (def.special === 'mine' && !a.armed) {
         a.armTimer = (a.armTimer ?? def.armTime ?? 12) - dt;
-        if (a.armTimer <= 0) a.armed = true;
+        if (a.armTimer <= 0) {
+          a.armed = true;
+          a.burrowed = true; // dug it: Henry hops into his hole
+        }
+      }
+
+      if (def.meleeDamage) {
+        // Hedge-knight wall: slow slashes at the nearest alien in his cell or
+        // the cells ahead of it (T2 reach extends the arc by one more cell).
+        const range = (def.meleeRange ?? 1) + (tier?.reach ? 1 : 0);
+        let target: AlienEntity | null = null;
+        for (const al of this.aliens) {
+          if (al.row !== a.row || al.hp <= 0 || !al.landed) continue;
+          const off = Math.floor(al.x) - a.col;
+          if (off < 0 || off > range) continue;
+          if (!target || al.x < target.x) target = al;
+        }
+        a.meleeTimer = (a.meleeTimer ?? 0) - dt;
+        if (target) {
+          if (a.meleeTimer <= 0) {
+            this.meleeHit(a, target, tier);
+            a.meleeTimer = def.meleeInterval ?? 1.6;
+          }
+        } else {
+          a.meleeTimer = 0; // ready to swing the moment a target steps in
+        }
       }
     }
   }
@@ -369,17 +394,29 @@ export class Battle {
     });
   }
 
-  private explodeMine(mine: AnimalEntity): void {
-    const def = ANIMALS[mine.cardId];
-    const tier = getTier(mine.cardId, mine.tier);
-    const dmg = (def.explosionDamage ?? 900) * (tier?.dmgMult ?? 1);
-    this.events.push({ type: 'explosion', col: mine.col, row: mine.row });
-    for (const al of this.aliens) {
-      if (al.row === mine.row && Math.abs(al.x - (mine.col + 0.5)) <= 1.5) {
-        this.damageAlien(al, dmg);
-      }
+  /** Henry's trapdoor: the alien standing on the hole gets pulled under and
+   *  Henry burrows away deep — the hole closes behind him. One trap, one use. */
+  private triggerTrap(henry: AnimalEntity, alien: AlienEntity): void {
+    const def = ANIMALS[henry.cardId];
+    const tier = getTier(henry.cardId, henry.tier);
+    const dmg = (def.trapDamage ?? 900) * (tier?.dmgMult ?? 1);
+    this.events.push({ type: 'trapdoor', col: henry.col, row: henry.row });
+    this.damageAlien(alien, dmg);
+    this.removeAnimal(henry);
+  }
+
+  /** Sir Reggy's sword slash: damage the target; T3 shield bash also knocks
+   *  it back a cell and stuns it briefly (clamped so nobody leaves the board). */
+  private meleeHit(wielder: AnimalEntity, al: AlienEntity, tier: TierDef | undefined): void {
+    const def = ANIMALS[wielder.cardId];
+    const dmg = (def.meleeDamage ?? 45) * (tier?.dmgMult ?? 1);
+    this.events.push({ type: 'melee', col: wielder.col, row: wielder.row, targetId: al.id });
+    if (tier?.ability === 'knockback' && al.landed) {
+      al.x = Math.min(al.x + 1, GRID.cols - 0.5);
+      al.stunned = Math.max(al.stunned, 0.5);
+      al.eating = 0;
     }
-    this.removeAnimal(mine);
+    this.damageAlien(al, dmg);
   }
 
   private damageAlien(alien: AlienEntity, dmg: number): void {

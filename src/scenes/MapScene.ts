@@ -3,19 +3,19 @@ import type { MapNode, NodeType } from '../core/mapgen';
 import { Run } from '../core/run';
 import { runEncounters, runDraftPool } from '../config/zones';
 import { deckToList, STARTER_DECK } from '../config/deck';
-import { mapBG } from '../ui/nodeArt';
+import { spriteKey } from '../ui/icons';
 
 const DISPLAY = { fontFamily: '"AlfaSlab", monospace' } as const;
 const MONO = { fontFamily: 'monospace' } as const;
 
-const GLYPH: Record<NodeType, string> = {
-  battle: '👽',
-  elite: '💀',
-  shop: '🎪',
-  rest: '🛠️',
-  treasure: '🎁',
-  boss: '👑',
-  starter: '🔒',
+const NODE_ICON: Record<NodeType, string> = {
+  battle: 'icon_node_battle',
+  elite: 'icon_node_elite',
+  shop: 'icon_node_shop',
+  rest: 'icon_node_rest',
+  treasure: 'icon_node_treasure',
+  boss: 'icon_node_boss',
+  starter: 'icon_node_starter',
 };
 const LABEL: Record<NodeType, string> = {
   battle: 'FIGHT',
@@ -37,6 +37,11 @@ export class MapScene extends Phaser.Scene {
     super('Map');
   }
 
+  preload(): void {
+    this.load.image(spriteKey('bg_map'), 'sprites/bg_map.png');
+    for (const id of Object.values(NODE_ICON)) this.load.image(spriteKey(id), `sprites/${id}.png`);
+  }
+
   create(): void {
     let run = this.game.registry.get('run') as Run | undefined;
     if (!run || run.status !== 'playing') {
@@ -51,7 +56,11 @@ export class MapScene extends Phaser.Scene {
     const { width: W, height: H } = this.scale;
 
     // aged zoo-guide paper: stains, folds, border, compass, legend
-    mapBG(this, W, H);
+    this.add
+      .image(0, 0, spriteKey('bg_map'))
+      .setOrigin(0, 0)
+      .setDisplaySize(W, H)
+      .setDepth(0);
 
     this.add.text(W / 2, 70, 'ZOO MAP', { ...DISPLAY, fontSize: '52px', color: '#4e342e' }).setOrigin(0.5).setDepth(2);
     this.add
@@ -94,9 +103,9 @@ export class MapScene extends Phaser.Scene {
       g.fillCircle(x, y, 36);
       g.lineStyle(isCur ? 6 : 3, isCur ? 0xff8a3d : isReach ? 0x2e8f6a : 0x8d7b64, isReach || isCur ? 1 : 0.5);
       g.strokeCircle(x, y, 36);
-      const glyph = this.add
-        .text(x, y - 2, GLYPH[n.type], { fontSize: '30px' })
-        .setOrigin(0.5)
+      this.add
+        .image(x, y - 2, spriteKey(NODE_ICON[n.type]))
+        .setScale(48 / 128)
         .setDepth(4)
         .setAlpha(isReach || isCur ? 1 : 0.45);
       this.add
@@ -104,7 +113,6 @@ export class MapScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(4)
         .setAlpha(isReach || isCur ? 1 : 0.45);
-      void glyph;
       if (isCur) {
         this.add
           .text(x, y + 84, 'YOU ARE HERE', { ...DISPLAY, fontSize: '16px', color: '#b3541e' })
